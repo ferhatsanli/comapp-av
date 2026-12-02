@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w411dp-h1400dp")  // the whole card on screen, so taps land
 class AdbCardTest {
     @get:Rule
     val rule = createComposeRule()
