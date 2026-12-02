@@ -16,6 +16,18 @@ internal data class RecentCommand(
 )
 
 internal object RecentCommands {
+    const val CANCELLED = "CANCELLED"
+
+    /** Not finished yet, so it can still be cancelled: waiting for the agent, or claimed by it. */
+    fun cancellable(status: String?): Boolean = status == "PENDING" || status == "PROCESSING"
+
+    /** The ids of every command that can still be cancelled, from /commands as id to status. */
+    fun unfinished(statuses: Map<String, String?>): List<String> =
+        statuses.filterValues(::cancellable).keys.sorted()
+
+    /** What a cancel writes: only the status changes, and a claim's time goes (see the Rules). */
+    fun cancelUpdate(): Map<String, Any?> = mapOf("status" to CANCELLED, "processingAt" to null)
+
     /** How many of the latest commands the card shows. */
     const val SHOWN = 5
 
@@ -76,6 +88,7 @@ internal object RecentCommands {
         "FAILED" -> "Failed" + (command.errorCode?.let { " ($it)" } ?: "")
         "PROCESSING" -> "The agent is working on it"
         "PENDING" -> "Waiting for the agent"
+        CANCELLED -> "Cancelled from this phone"
         else -> command.status
     }
 }

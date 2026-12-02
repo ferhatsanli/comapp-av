@@ -89,4 +89,9 @@ class CommandLightTest {
         val (lit, _, _) = drawn(CommandLight.OFF) { r, g, b -> r + g + b > 60 }
         assertEquals(0, lit)
     }
+
+    @Test
+    fun aCancelTurnsTheLightOffNotRed() {
+        assertEquals(CommandLight.OFF, CommandLightRules.next(CommandLight.PENDING, pending = false, status = "CANCELLED"))
+    }
 }

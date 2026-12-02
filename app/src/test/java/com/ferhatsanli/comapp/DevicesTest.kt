@@ -74,4 +74,14 @@ class DevicesTest {
         assertEquals("macOS", Devices.platformLabel("macos"))
         assertEquals("x".repeat(40), Devices.cleanName("x".repeat(60)))
     }
+
+    @Test
+    fun reportsNeedsAClearYesWhereSupportsOnlyNeedsNoNo() {
+        val old = Device("a", "Mac", "macos", capabilities = mapOf("speak" to true))
+        assertTrue("an old agent still shows ordinary cards", old.supports("agentUpdate"))
+        assertFalse("but never a command it doesn't know", old.reports("agentUpdate"))
+        val new = Device("b", "Mac", "macos", capabilities = mapOf("agentUpdate" to true, "updateCancel" to false))
+        assertTrue(new.reports("agentUpdate"))
+        assertFalse(new.reports("updateCancel"))
+    }
 }

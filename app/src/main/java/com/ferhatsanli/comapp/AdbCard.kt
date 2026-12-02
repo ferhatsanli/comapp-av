@@ -6,9 +6,16 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +37,7 @@ import androidx.core.content.ContextCompat
 import com.ferhatsanli.comapp.ui.glass.GlassButton
 import com.ferhatsanli.comapp.ui.glass.GlassColors
 import com.ferhatsanli.comapp.ui.glass.GlassCommandCard
+import com.ferhatsanli.comapp.ui.glass.GlassContentButton
 import com.ferhatsanli.comapp.ui.glass.GlassSwitchRow
 import com.ferhatsanli.comapp.ui.glass.GlassTextField
 import com.ferhatsanli.comapp.ui.glass.LocalGlassPalette
@@ -49,6 +57,8 @@ internal fun AdbCard(
     working: Boolean,
     outcome: AdbConnect.Outcome?,
     onConnect: (Map<String, Any>) -> Unit,
+    restartWorking: Boolean = false,
+    onRestart: () -> Unit = {},
 ) {
     val palette = LocalGlassPalette.current
     var customIp by rememberSaveable { mutableStateOf(false) }
@@ -66,6 +76,30 @@ internal fun AdbCard(
         tag = AdbConnect.ACTION,
         description = stringResource(R.string.adb_desc),
         accent = GlassColors.Green,
+        headerAction = {
+            // adb kill-server + start-server on the server: the usual fix when a paired phone
+            // can't be reached. The arrow turns while it runs.
+            // Only while it runs: an endless animation would also keep UI tests from going idle.
+            val turn = if (restartWorking) {
+                rememberInfiniteTransition(label = "adbRestart").animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(tween(durationMillis = 1000, easing = LinearEasing)),
+                    label = "adbRestartTurn",
+                ).value
+            } else {
+                0f
+            }
+            val tint = palette.ink
+            GlassContentButton(
+                description = stringResource(R.string.adb_restart),
+                enabled = canSend && capabilities[AdbConnect.CAPABILITY] == true && !restartWorking,
+                onClick = onRestart,
+                modifier = Modifier.testTag("adb_restart"),
+            ) {
+                Canvas(Modifier.size(24.dp)) { drawAdbRestartIcon(tint, turn) }
+            }
+        },
     ) {
         Text(stringResource(R.string.adb_hint), style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
         if (!customIp && wifiIp != null) {
@@ -142,8 +176,11 @@ internal fun AdbCard(
             )
         }
         outcome?.let {
+            val restart = it.action == AdbConnect.RESTART_ACTION
             Text(
                 when {
+                    restart && it.success -> stringResource(R.string.adb_restarted)
+                    restart && it.errorCode == "ADB_RESTART_FAILED" -> stringResource(R.string.adb_restart_failed)
                     it.success -> stringResource(R.string.adb_connected)
                     it.errorCode == "ADB_PAIR_FAILED" -> stringResource(R.string.adb_pair_failed)
                     it.errorCode == "ADB_CONNECT_FAILED" -> stringResource(R.string.adb_connect_failed)

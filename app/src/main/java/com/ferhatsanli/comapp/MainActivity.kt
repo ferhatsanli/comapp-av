@@ -827,11 +827,13 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     commandStatus = newStatus
                     errorCode = newErrorCode
                     error = null
-                    if (commandAction == AdbConnect.ACTION && (newStatus == "SUCCESS" || newStatus == "FAILED")) {
+                    val adbAction = commandAction == AdbConnect.ACTION || commandAction == AdbConnect.RESTART_ACTION
+                    if (adbAction && (newStatus == "SUCCESS" || newStatus == "FAILED")) {
                         adbOutcome = AdbConnect.Outcome(
                             success = newStatus == "SUCCESS",
                             errorCode = newErrorCode,
                             detail = snapshot.child("detail").getValue(String::class.java),
+                            action = commandAction,
                         )
                     }
                     if (commandAction == PingProtocol.AGENT_UPDATE_ACTION) {
@@ -2301,6 +2303,32 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     val recentCommandsCard: @Composable () -> Unit = {
         val palette = LocalGlassPalette.current
         val timeFormat = remember { java.text.SimpleDateFormat("d MMM HH:mm:ss", java.util.Locale.getDefault()) }
+        // Every command that hasn't finished, not only the last few shown, for "Cancel all".
+        var unfinished by remember { mutableStateOf<List<String>>(emptyList()) }
+        DisposableEffect(database, user.uid) {
+            val commandsRef = dataRef("commands")
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    unfinished = RecentCommands.unfinished(
+                        snapshot.children.associate { (it.key ?: "") to it.child("status").getValue(String::class.java) },
+                    )
+                }
+
+                override fun onCancelled(databaseError: DatabaseError) {
+                    AppLog.warn("Console", "Could not read the unfinished commands: ${databaseError.message}")
+                }
+            }
+            commandsRef.addValueEventListener(listener)
+            onDispose { commandsRef.removeEventListener(listener) }
+        }
+        fun cancelCommand(id: String) {
+            dataRef("commands").child(id).updateChildren(RecentCommands.cancelUpdate())
+                .addOnSuccessListener { AppLog.info("Console", "Cancelled command ${shortId(id)}") }
+                .addOnFailureListener { exception ->
+                    // Most often it finished in the meantime; the Rules then refuse the cancel.
+                    AppLog.warn("Console", "Could not cancel ${shortId(id)}: ${exception.localizedMessage}")
+                }
+        }
         GlassCard(Modifier.fillMaxWidth(), accent = GlassColors.Green, cornerRadius = 22.dp) {
             Text(
                 "Recent commands",
@@ -2312,6 +2340,10 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkMuted,
             )
+            CancelAllUnfinished(unfinished.size) {
+                AppLog.info("Console", "Cancelling ${unfinished.size} unfinished command(s)")
+                unfinished.forEach(::cancelCommand)
+            }
             if (recentCommands.isEmpty()) {
                 Text("No commands yet.", style = MaterialTheme.typography.bodySmall, color = palette.inkFaint)
             }
@@ -2370,6 +2402,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                                         Text(value, color = palette.ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
                                     }
                                 }
+                                CancelCommand(command, ::cancelCommand)
                             }
                         }
                     }
@@ -2739,7 +2772,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                             sendCommand(PingProtocol.SYSTEM_UPDATE_ACTION, PingProtocol.systemUpdateCommand())
                         },
                     )
-                    if (status?.running == true && device.supports("updateCancel")) {
+                    if (status?.running == true && device.reports("updateCancel")) {
                         GlassButton(
                             text = stringResource(R.string.common_cancel),
                             modifier = Modifier.weight(1f),
@@ -2819,7 +2852,15 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     onClick = { restartRequested = true },
                 )
             }
-            if (device.supports("agentUpdate")) {
+            if (!device.reports("agentUpdate") && device.supports("agentUpdate")) {
+                // An agent older than 2.11 doesn't know AGENT_UPDATE and would leave it pending.
+                Text(
+                    stringResource(R.string.upd_app_old_agent),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted,
+                )
+            }
+            if (device.reports("agentUpdate")) {
                 // Update server app: the agent's own code, from the checkout it was installed from.
                 GlassButton(
                     text = stringResource(R.string.upd_app_button),
@@ -2929,6 +2970,13 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 adbOutcome = null
                 AppLog.info("ADB", "Asking the server to ${if (command.containsKey("pairPort")) "pair and connect" else "connect"} to ${command["host"]}:${command["connectPort"]}")
                 sendCommand(AdbConnect.ACTION, command)
+            },
+            restartWorking = activeButton == "adbRestart" && commandPending,
+            onRestart = {
+                activeButton = "adbRestart"
+                adbOutcome = null
+                AppLog.info("ADB", "Asking the server to restart its adb server")
+                sendCommand(AdbConnect.RESTART_ACTION, AdbConnect.restartCommand())
             },
         )
     }
@@ -3374,6 +3422,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                                 PingProtocol.SYSTEM_UPDATE_ACTION -> "Update started - follow it on the Update server system card."
                                 PingProtocol.SYSTEM_UPDATE_CANCEL_ACTION -> "Update cancelled."
                                 AdbConnect.ACTION -> "adb on the server is connected to this phone."
+                                AdbConnect.RESTART_ACTION -> "adb server restarted on the server."
                                 DownloadProtocol.ACTION -> "Download started on the server computer - follow it under Downloads."
                                 else -> "PONG received from the agent."
                             },
@@ -3641,6 +3690,7 @@ private fun connectionColor(connected: Boolean?): Color = when (connected) {
 private fun statusColor(status: String?): Color = when (status) {
     "SUCCESS" -> GlassColors.Green
     "FAILED" -> GlassColors.Red
+    RecentCommands.CANCELLED -> GlassColors.Neutral
     else -> GlassColors.Amber
 }
 

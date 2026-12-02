@@ -1,7 +1,9 @@
 package com.ferhatsanli.comapp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecentCommandsTest {
@@ -40,5 +42,23 @@ class RecentCommandsTest {
             RecentCommands.details(mapOf("media" to "VOLUME", "volume" to 40L)),
         )
         assertEquals(listOf("Button" to "Play/Pause"), RecentCommands.details(mapOf("media" to "PLAY_PAUSE")))
+    }
+
+    @Test
+    fun onlyUnfinishedCommandsCanBeCancelled() {
+        assertTrue(RecentCommands.cancellable("PENDING"))
+        assertTrue(RecentCommands.cancellable("PROCESSING"))
+        for (done in listOf("SUCCESS", "FAILED", "CANCELLED", null)) assertFalse(done.toString(), RecentCommands.cancellable(done))
+        assertEquals(
+            listOf("a", "c"),
+            RecentCommands.unfinished(mapOf("c" to "PROCESSING", "b" to "SUCCESS", "a" to "PENDING", "d" to null, "e" to "CANCELLED")),
+        )
+        assertEquals(mapOf("status" to "CANCELLED", "processingAt" to null), RecentCommands.cancelUpdate())
+    }
+
+    @Test
+    fun aCancelledCommandSaysSo() {
+        val command = RecentCommand("id", "PING", "CANCELLED", null, null, null, emptyList())
+        assertEquals("Cancelled from this phone", RecentCommands.outcome(command))
     }
 }

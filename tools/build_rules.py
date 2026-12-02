@@ -45,6 +45,8 @@ ACTIONS = {
     "AGENT_UPDATE": ("AGENT_UPDATING", "AGENT_UP_TO_DATE"),
     # Developer Mode: the server runs adb pair (optional) and adb connect to this phone.
     "ADB_CONNECT": "ADB_CONNECTED",
+    # Developer Mode: adb kill-server and start-server on the server.
+    "ADB_RESTART": "ADB_RESTARTED",
 }
 ADB_FIELDS = ("host", "connectPort", "pairPort", "pairCode")
 
@@ -123,6 +125,12 @@ def command_rules():
         " || (%s === 'PROCESSING' && %s === 'FAILED' && newData.child('errorCode').exists()))"
         % (s_old, s_new, s_old, s_new, s_old, s_new, results % ((d,) * len(pairs)), s_old, s_new)
     )
+    # The phone may cancel a command that hasn't finished (Recent commands): only its status
+    # changes, to CANCELLED, and a claim's processingAt goes. The agent then can't advance it.
+    cancel = (
+        USER_DEV + " && data.exists() && newData.exists() && " + unchanged +
+        " && (%s === 'PENDING' || %s === 'PROCESSING') && %s === 'CANCELLED'" % (s_old, s_old, s_new)
+    )
     # The phone may clear its own history; the agent prunes what is finished.
     remove = ("!newData.exists() && data.exists() && (" + USER_DEV + " || (" + AGENT +
               " && (%s === 'SUCCESS' || %s === 'FAILED')))" % (s_old, s_old))
@@ -148,9 +156,10 @@ def command_rules():
         # Pairing is optional, but its port and code come together.
         " && ((%s === 'ADB_CONNECT' && newData.child('pairPort').exists() === newData.child('pairCode').exists())"
         " || (%s !== 'ADB_CONNECT' && !newData.child('pairPort').exists() && !newData.child('pairCode').exists()))" % (a, a) +
-        # adb's last output line, written by the agent when ADB_CONNECT finishes.
-        " && (!newData.child('detail').exists() || (%s === 'ADB_CONNECT' && (%s === 'SUCCESS' || %s === 'FAILED')))"
-        % (a, "newData.child('status').val()", "newData.child('status').val()") +
+        # adb's last output line, written by the agent when an adb command finishes.
+        " && (!newData.child('detail').exists() || ((%s === 'ADB_CONNECT' || %s === 'ADB_RESTART')"
+        " && (%s === 'SUCCESS' || %s === 'FAILED')))"
+        % (a, a, "newData.child('status').val()", "newData.child('status').val()") +
         " && ((%s === 'MEDIA' && newData.child('media').val() === 'VOLUME') === newData.child('volume').exists())" % a +
         " && ((%s === 'DOWNLOAD_ADD' && newData.child('source').exists() && ((newData.child('source').val() === 'TORRENT_FILE'"
         " && !newData.child('url').exists()) || (newData.child('source').val() !== 'TORRENT_FILE' && newData.child('url').exists())))"
@@ -161,7 +170,9 @@ def command_rules():
         " && !newData.child('result').exists() && !newData.child('errorCode').exists())"
         " || (%s === 'SUCCESS' && !newData.child('processingAt').exists() && (%s) && !newData.child('errorCode').exists())"
         " || (%s === 'FAILED' && !newData.child('processingAt').exists() && newData.child('errorCode').exists()"
-        " && !newData.child('result').exists()))" % (s_new, s_new, s_new, results % ((a,) * len(pairs)), s_new)
+        " && !newData.child('result').exists())"
+        " || (%s === 'CANCELLED' && !newData.child('processingAt').exists() && !newData.child('result').exists()"
+        " && !newData.child('errorCode').exists()))" % (s_new, s_new, s_new, results % ((a,) * len(pairs)), s_new, s_new)
     )
     pa = "newData.parent().child('action').val()"
     error = (
@@ -169,13 +180,15 @@ def command_rules():
         " || (%s && %s === 'DOWNLOAD_ADD')"
         " || (newData.val() === 'BAD_INPUT' && (%s === 'OPEN_APP' || %s === 'ADB_CONNECT'))"
         " || (newData.val() === 'NOT_PERMITTED' && (%s === 'TAILSCALE' || %s === 'SYSTEM_UPDATE' || %s === 'MEDIA'"
-        " || %s === 'SLEEP' || %s === 'SYSTEM_UPDATE_CANCEL' || %s === 'AGENT_UPDATE' || %s === 'ADB_CONNECT'))"
+        " || %s === 'SLEEP' || %s === 'SYSTEM_UPDATE_CANCEL' || %s === 'AGENT_UPDATE' || %s === 'ADB_CONNECT'"
+        " || %s === 'ADB_RESTART'))"
         " || ((newData.val() === 'ADB_PAIR_FAILED' || newData.val() === 'ADB_CONNECT_FAILED') && %s === 'ADB_CONNECT')"
+        " || (newData.val() === 'ADB_RESTART_FAILED' && %s === 'ADB_RESTART')"
         " || (newData.val() === 'UPDATE_RUNNING' && (%s === 'SYSTEM_UPDATE' || %s === 'SLEEP' || %s === 'SHUTDOWN'"
         " || %s === 'RESTART'))"
         " || (newData.val() === 'SLEEP_CYCLE_ACTIVE' && %s === 'SLEEP')"
         " || ((newData.val() === 'NEEDS_INSTALL' || newData.val() === 'UPDATE_FAILED') && %s === 'AGENT_UPDATE'))"
-        % (any_of("newData.val()", ("NOT_A_FILE", "NO_SPACE", "BAD_INPUT", "ENGINE_DOWN")), pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa)
+        % (any_of("newData.val()", ("NOT_A_FILE", "NO_SPACE", "BAD_INPUT", "ENGINE_DOWN")), pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa)
     )
     return {
         # The user reads everything under /users/{uid} anyway (it is all theirs); the agent
@@ -183,7 +196,7 @@ def command_rules():
         ".read": AGENT,
         "$commandId": {
             ".read": EITHER,
-            ".write": "(" + create + ") || (" + advance + ") || (" + remove + ")",
+            ".write": "(" + create + ") || (" + advance + ") || (" + cancel + ") || (" + remove + ")",
             ".validate": shape,
             "action": enum(ACTIONS),
             "durationMinutes": whole("newData.val() >= 1 && newData.val() <= 1440"),
@@ -192,7 +205,7 @@ def command_rules():
             "state": enum(("UP", "DOWN", "ON", "OFF")),
             "language": enum(("tr", "en")),
             "text": text(1, 300),
-            "status": enum(("PENDING", "PROCESSING", "SUCCESS", "FAILED")),
+            "status": enum(("PENDING", "PROCESSING", "SUCCESS", "FAILED", "CANCELLED")),
             "processingAt": number("newData.val() >= now - 30000"),
             "result": enum(sorted({result for _, result in action_results()})),
             "errorCode": leaf(error),

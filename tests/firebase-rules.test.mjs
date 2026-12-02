@@ -13,6 +13,7 @@ import {
   orderByChild,
   query,
   ref,
+  remove,
   serverTimestamp,
   set,
   update,
@@ -908,6 +909,55 @@ try {
     await assertFails(update(command(piDb, "ping-adb"), { status: "SUCCESS", result: "ADB_CONNECTED", processingAt: null }));
     await assertFails(update(command(piDb, "ping-adb"), { status: "FAILED", errorCode: "ADB_CONNECT_FAILED", processingAt: null }));
     await assertFails(update(command(piDb, "ping-adb"), { status: "SUCCESS", result: "PONG", processingAt: null, detail: "x" }));
+  });
+
+  await check("ADB restart: ADB_RESTART takes no fields; its result, errors and adb's detail", async () => {
+    const claim = async (id) => {
+      await assertSucceeds(set(command(androidDb, id), { action: "ADB_RESTART", status: "PENDING" }));
+      await assertSucceeds(update(command(piDb, id), { status: "PROCESSING", processingAt: Date.now() }));
+    };
+    await assertFails(set(command(androidDb, "adbr-host"), { action: "ADB_RESTART", status: "PENDING", host: "192.168.1.23" }));
+    await assertFails(set(command(androidDb, "adbr-text"), { action: "ADB_RESTART", status: "PENDING", text: "x" }));
+    await claim("adbr-ok");
+    await assertFails(update(command(piDb, "adbr-ok"), { status: "SUCCESS", result: "ADB_CONNECTED", processingAt: null }));
+    await assertSucceeds(update(command(piDb, "adbr-ok"), { status: "SUCCESS", result: "ADB_RESTARTED", processingAt: null,
+      detail: "* daemon started successfully" }));
+    for (const [id, code, allowed] of [["adbr-1", "ADB_RESTART_FAILED", true], ["adbr-2", "NOT_SUPPORTED", true],
+        ["adbr-3", "NOT_PERMITTED", true], ["adbr-4", "ADB_PAIR_FAILED", false], ["adbr-5", "BAD_INPUT", false]]) {
+      await claim(id);
+      const write = update(command(piDb, id), { status: "FAILED", errorCode: code, processingAt: null, detail: "x" });
+      await (allowed ? assertSucceeds(write) : assertFails(write));
+    }
+    await assertSucceeds(set(command(androidDb, "ping-adbr"), { action: "PING", status: "PENDING" }));
+    await assertSucceeds(update(command(piDb, "ping-adbr"), { status: "PROCESSING", processingAt: Date.now() }));
+    await assertFails(update(command(piDb, "ping-adbr"), { status: "FAILED", errorCode: "ADB_RESTART_FAILED", processingAt: null }));
+  });
+
+  await check("Cancel from Recent commands: the phone moves PENDING or PROCESSING to CANCELLED, nothing else", async () => {
+    const cancel = { status: "CANCELLED", processingAt: null };
+    // Pending: the phone cancels; the agent can no longer claim it.
+    await assertSucceeds(set(command(androidDb, "cxl-pending"), { action: "PING", status: "PENDING" }));
+    await assertSucceeds(update(command(androidDb, "cxl-pending"), cancel));
+    await assertFails(update(command(piDb, "cxl-pending"), { status: "PROCESSING", processingAt: Date.now() }));
+    // Processing: the phone cancels; the agent can't finish it afterwards.
+    await assertSucceeds(set(command(androidDb, "cxl-running"), { action: "SPEAK", status: "PENDING", text: "hi" }));
+    await assertSucceeds(update(command(piDb, "cxl-running"), { status: "PROCESSING", processingAt: Date.now() }));
+    await assertSucceeds(update(command(androidDb, "cxl-running"), cancel));
+    await assertFails(update(command(piDb, "cxl-running"), { status: "SUCCESS", result: "SPOKEN", processingAt: null }));
+    await assertFails(update(command(piDb, "cxl-running"), { status: "PROCESSING", processingAt: Date.now() }));
+    // Finished commands can't be cancelled, and a cancel changes nothing else.
+    await assertSucceeds(set(command(androidDb, "cxl-done"), { action: "PING", status: "PENDING" }));
+    await assertSucceeds(update(command(piDb, "cxl-done"), { status: "PROCESSING", processingAt: Date.now() }));
+    await assertSucceeds(update(command(piDb, "cxl-done"), { status: "SUCCESS", result: "PONG", processingAt: null }));
+    await assertFails(update(command(androidDb, "cxl-done"), { status: "CANCELLED", result: null }));
+    await assertSucceeds(set(command(androidDb, "cxl-text"), { action: "SPEAK", status: "PENDING", text: "hi" }));
+    await assertFails(update(command(androidDb, "cxl-text"), { status: "CANCELLED", text: "changed" }));
+    await assertFails(update(command(androidDb, "cxl-text"), { status: "CANCELLED", errorCode: "AGENT_ERROR" }));
+    // Only the owner cancels; the agent can't use CANCELLED.
+    await assertSucceeds(set(command(androidDb, "cxl-agent"), { action: "PING", status: "PENDING" }));
+    await assertFails(update(command(piDb, "cxl-agent"), cancel));
+    // A cancelled command can still be cleared from the history.
+    await assertSucceeds(remove(command(androidDb, "cxl-pending")));
   });
 
   await check("Update cancel: SYSTEM_UPDATE_CANCEL, its result and errors; the report carries log, outputAt, CANCELLED", async () => {

@@ -5,7 +5,7 @@ this phone over wireless debugging: `adb pair <phone-ip>:<pair-port> <code>` (wh
 fields are filled), then `adb connect <phone-ip>:<connect-port>`. The phone's IP is filled in
 by the app. Requested in chat on 2026-12-02.
 
-Status: **approved 2026-12-02; built.** Versions: app 2.15.0, agent 2.12.0.
+Status: **shipped 2026-12-02.** Versions: app 2.15.0, agent 2.12.0.
 
 ## What exists today (research)
 
@@ -112,4 +112,18 @@ Files: `MainActivity.kt` (new `CardId.ADB`), `AdbCard.kt` (new), `PingProtocol.k
 | --- | --- |
 | 1 agent | done (comapp-agent f68f7f3) |
 | 2 rules | done |
-| 3 card | done, CI pending |
+| 3 card | done |
+
+## Execution record
+- comapp-agent f68f7f3 + 8a8d066: `adb.py`, `comapp-adb.sh` (Linux root helper), ADB_CONNECT in
+  `agent.py`, capability `adb`, installer and cleanup entries, setup hash over the root helpers.
+  CI run 46922716501 green: unit tests (3.10, 3.13), real Mac, emulator end to end, Linux install
+  round trip (helper check, pair and connect as the admin with a stand-in adb, 13 bad inputs refused).
+- comapp-av c1f2e4b + b891bb4: Rules and their emulator tests, `AdbConnect.kt`, `AdbCard.kt`,
+  `CardOrder.moveShown`, Developer Mode filtering in both orientations. CI: Rules tests green
+  (46920688056), Android build and unit tests green (46921573881).
+- Deviations: Custom IP switch added (asked at approval); card texts English only (Developer
+  Mode rule); Linux helper instead of the plain PATH adb (asked at approval).
+- First CI round caught: a trailing newline accepted by `$` in the agent's regexes (fixed with
+  `\Z`), the card taller than the test screen (taps missed), shellcheck SC2066.
+- Not tested on a real phone yet: the Wi-Fi address callback and a real adb pairing.

@@ -22,5 +22,8 @@ STRINGS = [
     ("adb_connect_failed", "Could not connect. Check the port on the Wireless debugging screen and that the server can reach this address.", E, E),
     ("adb_not_permitted", "The server's setup is older than this card. On the computer, run: comapp-server update", E, E),
     ("adb_bad_input", "The server refused these values.", E, E),
+    ("adb_restart", "Restart the adb server", E, E),
+    ("adb_restarted", "adb server restarted. Press Connect again.", E, E),
+    ("adb_restart_failed", "The adb server didn't start again on the server.", E, E),
     ("adb_error", "adb didn't answer in time or failed on the server.", E, E),
 ]
