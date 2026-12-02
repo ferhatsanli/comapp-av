@@ -22,9 +22,7 @@ firebase-debug.log
 # Pi diagnostic output copied over with scp
 ai-output.txt
 
-# Local Claude sessions and their output; the team's agents and shared settings are kept
-.claude/*
-!.claude/agents/
-!.claude/settings.json
+# Local Claude sessions and their output
+.claude/
 Claude outputs/
 .idea/inspectionProfiles/
