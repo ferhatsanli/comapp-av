@@ -11,7 +11,10 @@ internal sealed interface PhoneSignInState {
     /** Looking for the phone and sending the request. */
     data object Sending : PhoneSignInState
 
-    /** Request [requestId] went to [nodes] at [sentAtMillis]; waiting for the phone's answer. */
+    /**
+     * Request [requestId] was first sent at [sentAtMillis] and has gone to [nodes] so far (it is
+     * sent again while waiting); waiting for the phone's answer.
+     */
     data class Waiting(val requestId: String, val nodes: Set<String>, val sentAtMillis: Long) : PhoneSignInState
 
     /** The phone sent a token; Firebase sign-in is running. */
@@ -34,6 +37,24 @@ internal object PhoneSignIn {
     fun sent(requestId: String, reachedNodes: Set<String>, nowMillis: Long): PhoneSignInState =
         if (reachedNodes.isEmpty()) PhoneSignInState.NoPhone
         else PhoneSignInState.Waiting(requestId, reachedNodes, nowMillis)
+
+    /** A resend of [requestId] went to [reachedNodes]: answers from those count too. */
+    fun resent(state: PhoneSignInState, requestId: String, reachedNodes: Set<String>): PhoneSignInState =
+        if (state is PhoneSignInState.Waiting && state.requestId == requestId) {
+            state.copy(nodes = state.nodes + reachedNodes)
+        } else {
+            state
+        }
+
+    /**
+     * How long to wait before the next resend or the timeout, whichever comes first; null when
+     * no request is waiting.
+     */
+    fun nextWakeDelay(state: PhoneSignInState, nowMillis: Long): Long? {
+        if (state !is PhoneSignInState.Waiting) return null
+        val left = WatchSignInProtocol.TIMEOUT_MILLIS - (nowMillis - state.sentAtMillis)
+        return minOf(WatchSignInProtocol.RESEND_INTERVAL_MILLIS, left).coerceAtLeast(0L)
+    }
 
     /** Waiting longer than [WatchSignInProtocol.TIMEOUT_MILLIS] ends in NoAnswer. */
     fun tick(state: PhoneSignInState, nowMillis: Long): PhoneSignInState =

@@ -46,6 +46,13 @@ internal object WatchSignIn {
         if (GoogleAuthProvider.PROVIDER_ID !in providerIds) return null
         return WatchSignInProtocol.parseRequest(path, sourceNodeId, data)
     }
+
+    /**
+     * The watch sends the same request again every few seconds until it is answered: only a
+     * request id that is neither on screen ([showing]) nor answered already ([handledIds]) is new.
+     */
+    fun isNew(incoming: WatchRequest, showing: WatchRequest?, handledIds: Set<String>): Boolean =
+        incoming.requestId != showing?.requestId && incoming.requestId !in handledIds
 }
 
 /**
@@ -61,6 +68,8 @@ internal fun WatchSignInHandover(user: FirebaseUser) {
     var request by remember { mutableStateOf<WatchRequest?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    // Request ids already answered or replaced, so their resends do not show the dialog again.
+    val handledIds = remember { mutableSetOf<String>() }
 
     DisposableEffect(lifecycleOwner, user.uid) {
         val client = Wearable.getMessageClient(context)
@@ -68,7 +77,9 @@ internal fun WatchSignInHandover(user: FirebaseUser) {
             val incoming = WatchSignIn.incoming(
                 event.path, event.sourceNodeId, event.data, user.providerData.map { it.providerId },
             ) ?: return@OnMessageReceivedListener
+            if (!WatchSignIn.isNew(incoming, request, handledIds)) return@OnMessageReceivedListener
             AppLog.info("Watch", "The watch asks to sign in")
+            request?.let { handledIds += it.requestId }
             request = incoming
             busy = false
             failed = false
@@ -102,6 +113,7 @@ internal fun WatchSignInHandover(user: FirebaseUser) {
     }
 
     fun cancel(pending: WatchRequest) {
+        handledIds += pending.requestId
         send(WatchSignInProtocol.cancelReply(pending))
         AppLog.info("Watch", "Watch sign-in cancelled")
         request = null
@@ -125,6 +137,7 @@ internal fun WatchSignInHandover(user: FirebaseUser) {
                 failed = true
                 return@launch
             }
+            handledIds += pending.requestId
             send(WatchSignInProtocol.tokenReply(pending, token))
             AppLog.info("Watch", "Sent the sign-in to the watch")
             request = null

@@ -5,6 +5,9 @@ package com.ferhatsanli.comapp.shared
  * Credential Manager cannot sign in on the Galaxy Watch7):
  *
  * 1. watch -> phone nodes with [PHONE_CAPABILITY]: [PATH_REQUEST], payload = a fresh request id.
+ *    A Data Layer message reaches only a listener that is registered right then, so the watch sends
+ *    the same request again every [RESEND_INTERVAL_MILLIS] until it gets an answer or times out:
+ *    the user may open ComApp on the phone after asking. The phone shows each request id once.
  * 2. phone (MainActivity open, signed in with Google) asks the user, then answers the requesting
  *    node only: [PATH_TOKEN] with request id + Google ID token, or [PATH_CANCEL] with the request id.
  * 3. the watch signs in to Firebase with that ID token; Firebase keeps the session from then on.
@@ -21,6 +24,9 @@ object WatchSignInProtocol {
 
     /** How long the watch waits for the phone's answer. */
     const val TIMEOUT_MILLIS = 60_000L
+
+    /** How often the watch sends the same request again while it waits. */
+    const val RESEND_INTERVAL_MILLIS = 3_000L
 
     private const val SEPARATOR = '\n'
 

@@ -109,45 +109,66 @@ private fun SignInScreen(auth: FirebaseAuth) {
         onDispose { client.removeListener(listener) }
     }
 
-    // The 60 s wait for the phone's answer.
+    /**
+     * Sends request [requestId] to every reachable phone node. [onNodes] gets the nodes before the
+     * send (so even a very quick answer finds them), [onSent] whether any send succeeded.
+     */
+    fun sendRequest(requestId: String, onNodes: (Set<String>) -> Unit, onSent: (Boolean) -> Unit = {}) {
+        Wearable.getCapabilityClient(context)
+            .getCapability(WatchSignInProtocol.PHONE_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
+            .addOnSuccessListener { info ->
+                val nodes = info.nodes.map { it.id }.toSet()
+                onNodes(nodes)
+                if (nodes.isEmpty()) return@addOnSuccessListener
+                val messages = Wearable.getMessageClient(context)
+                val sends = nodes.map { node ->
+                    messages.sendMessage(node, WatchSignInProtocol.PATH_REQUEST, WatchSignInProtocol.requestPayload(requestId))
+                }
+                Tasks.whenAllComplete(sends).addOnCompleteListener { onSent(sends.any { it.isSuccessful }) }
+            }
+            .addOnFailureListener { failure ->
+                Log.e(TAG, "Could not look for the phone: ${failure.localizedMessage}")
+                onNodes(emptySet())
+            }
+    }
+
+    // While waiting: the same request again every few seconds (ComApp may not be open on the
+    // phone yet, and a Data Layer message only reaches a listener registered right then), and
+    // NoAnswer after 60 s.
     val waiting = state as? PhoneSignInState.Waiting
     LaunchedEffect(waiting?.requestId) {
-        if (waiting == null) return@LaunchedEffect
-        val left = WatchSignInProtocol.TIMEOUT_MILLIS - (SystemClock.elapsedRealtime() - waiting.sentAtMillis)
-        delay(left.coerceAtLeast(0))
-        state = PhoneSignIn.tick(state, SystemClock.elapsedRealtime())
-        if (state == PhoneSignInState.NoAnswer) Log.w(TAG, "No answer from the phone")
+        val requestId = waiting?.requestId ?: return@LaunchedEffect
+        while (true) {
+            val wait = PhoneSignIn.nextWakeDelay(state, SystemClock.elapsedRealtime()) ?: break
+            delay(wait)
+            val current = state
+            if (current !is PhoneSignInState.Waiting || current.requestId != requestId) break
+            state = PhoneSignIn.tick(current, SystemClock.elapsedRealtime())
+            if (state == PhoneSignInState.NoAnswer) {
+                Log.w(TAG, "No answer from the phone")
+                break
+            }
+            sendRequest(requestId, onNodes = { nodes -> state = PhoneSignIn.resent(state, requestId, nodes) })
+        }
     }
 
     fun start() {
         state = PhoneSignInState.Sending
         val requestId = UUID.randomUUID().toString()
-        Wearable.getCapabilityClient(context)
-            .getCapability(WatchSignInProtocol.PHONE_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
-            .addOnSuccessListener { info ->
-                val nodes = info.nodes.map { it.id }.toSet()
-                // Waiting before sending, so even a very quick answer finds the request.
+        sendRequest(
+            requestId,
+            onNodes = { nodes ->
                 state = PhoneSignIn.sent(requestId, nodes, SystemClock.elapsedRealtime())
-                if (nodes.isEmpty()) {
-                    Log.w(TAG, "No phone with ComApp is connected")
-                    return@addOnSuccessListener
+                if (nodes.isEmpty()) Log.w(TAG, "No phone with ComApp is connected")
+            },
+            onSent = { anySent ->
+                val current = state
+                if (!anySent && current is PhoneSignInState.Waiting && current.requestId == requestId) {
+                    state = PhoneSignInState.NoPhone
+                    Log.w(TAG, "The sign-in request reached no phone")
                 }
-                val messages = Wearable.getMessageClient(context)
-                val sends = nodes.map { node ->
-                    messages.sendMessage(node, WatchSignInProtocol.PATH_REQUEST, WatchSignInProtocol.requestPayload(requestId))
-                }
-                Tasks.whenAllComplete(sends).addOnCompleteListener {
-                    val current = state
-                    if (sends.none { it.isSuccessful } && current is PhoneSignInState.Waiting && current.requestId == requestId) {
-                        state = PhoneSignInState.NoPhone
-                        Log.w(TAG, "The sign-in request reached no phone")
-                    }
-                }
-            }
-            .addOnFailureListener { failure ->
-                state = PhoneSignInState.NoPhone
-                Log.e(TAG, "Could not look for the phone: ${failure.localizedMessage}")
-            }
+            },
+        )
     }
 
     val busy = PhoneSignIn.busy(state)

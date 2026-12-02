@@ -7,7 +7,9 @@ import androidx.compose.ui.test.performClick
 import com.ferhatsanli.comapp.shared.WatchSignInProtocol
 import com.ferhatsanli.comapp.shared.WatchSignInProtocol.WatchRequest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +36,17 @@ class WatchSignInTest {
     fun requestIsIgnoredWithoutGoogleOrOnOtherPaths() {
         assertNull(WatchSignIn.incoming(WatchSignInProtocol.PATH_REQUEST, "watch", payload, listOf("firebase")))
         assertNull(WatchSignIn.incoming(WatchSignInProtocol.PATH_TOKEN, "watch", payload, listOf("google.com")))
+    }
+
+    @Test
+    fun resentRequestIsShownOnlyOnce() {
+        val first = WatchRequest("watch", "r1")
+        assertTrue(WatchSignIn.isNew(first, showing = null, handledIds = emptySet()))
+        // The watch sends the same request again while the dialog is open, or after it was answered.
+        assertFalse(WatchSignIn.isNew(first, showing = first, handledIds = emptySet()))
+        assertFalse(WatchSignIn.isNew(first, showing = null, handledIds = setOf("r1")))
+        // A new try on the watch has a new id.
+        assertTrue(WatchSignIn.isNew(WatchRequest("watch", "r2"), showing = first, handledIds = setOf("r0")))
     }
 
     @Test

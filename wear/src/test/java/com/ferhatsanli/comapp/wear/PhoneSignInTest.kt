@@ -69,4 +69,32 @@ class PhoneSignInTest {
         assertEquals(PhoneSignInState.NoAnswer, step.state)
         assertNull(step.idToken)
     }
+
+    @Test
+    fun resendsComeEveryFewSecondsUntilTheTimeout() {
+        assertEquals(3_000L, PhoneSignIn.nextWakeDelay(waiting, 1_000L))
+        assertEquals(3_000L, PhoneSignIn.nextWakeDelay(waiting, 1_000L + 50_000L))
+        // The last wake-up is the timeout itself, not a resend after it.
+        assertEquals(1_000L, PhoneSignIn.nextWakeDelay(waiting, 1_000L + 59_000L))
+        assertEquals(0L, PhoneSignIn.nextWakeDelay(waiting, 1_000L + 61_000L))
+        assertNull(PhoneSignIn.nextWakeDelay(PhoneSignInState.NoAnswer, 0L))
+        assertNull(PhoneSignIn.nextWakeDelay(PhoneSignInState.SigningIn, 0L))
+    }
+
+    @Test
+    fun resendKeepsTheRequestAndAddsNewlyReachedNodes() {
+        val resent = PhoneSignIn.resent(waiting, "r1", setOf("phone2"))
+        assertEquals(PhoneSignInState.Waiting("r1", setOf("phone", "phone2"), 1_000L), resent)
+        // A phone found only by a resend can answer.
+        val out = WatchSignInProtocol.cancelReply(WatchRequest("phone2", "r1"))
+        assertEquals(PhoneSignInState.CancelledOnPhone, PhoneSignIn.received(resent, out.path, "phone2", out.data).state)
+        // No phone reachable right now: keep waiting, the timeout still counts from the first send.
+        assertEquals(waiting, PhoneSignIn.resent(waiting, "r1", emptySet()))
+    }
+
+    @Test
+    fun lateResendResultDoesNotChangeAnotherState() {
+        assertEquals(PhoneSignInState.NoAnswer, PhoneSignIn.resent(PhoneSignInState.NoAnswer, "r1", setOf("phone")))
+        assertEquals(waiting, PhoneSignIn.resent(waiting, "r0", setOf("phone2")))
+    }
 }
