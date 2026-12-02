@@ -243,6 +243,7 @@
     <string name="upd_app_needs_install">Bu güncelleme kurulumu da değiştiriyor. Bilgisayarda şunu çalıştır: comapp-server update</string>
     <string name="upd_app_failed">Bilgisayar güncellemeyi GitHub\'dan alamadı (bağlantı yok, yerel değişiklikler var ya da git şifre istiyor). Bilgisayarda şunu çalıştır: comapp-server update</string>
     <string name="upd_app_not_permitted">Bu buton bilgisayarda daha yeni bir kurulum istiyor: kurulum script\'ini bir kez daha çalıştır (install-linux.sh veya install-macos.sh).</string>
+    <string name="upd_app_old_agent">Update server app, bilgisayarda daha yeni bir sunucu uygulaması istiyor. Kurulum script\'ini bir kez çalıştır (install-macos.sh veya install-linux.sh); bundan sonra bu buton günceller.</string>
     <string name="upd_app_error">Güncelleme olmadı; sunucu uygulaması eskisi gibi çalışmaya devam ediyor.</string>
     <string name="upd_last_output">Son çıktı %1$s</string>
     <string name="upd_step_app_store">App Store uygulamaları güncelleniyor</string>

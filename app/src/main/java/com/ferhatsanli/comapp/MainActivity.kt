@@ -2741,7 +2741,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                             sendCommand(PingProtocol.SYSTEM_UPDATE_ACTION, PingProtocol.systemUpdateCommand())
                         },
                     )
-                    if (status?.running == true && device.supports("updateCancel")) {
+                    if (status?.running == true && device.reports("updateCancel")) {
                         GlassButton(
                             text = stringResource(R.string.common_cancel),
                             modifier = Modifier.weight(1f),
@@ -2821,7 +2821,15 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     onClick = { restartRequested = true },
                 )
             }
-            if (device.supports("agentUpdate")) {
+            if (!device.reports("agentUpdate") && device.supports("agentUpdate")) {
+                // An agent older than 2.11 doesn't know AGENT_UPDATE and would leave it pending.
+                Text(
+                    stringResource(R.string.upd_app_old_agent),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted,
+                )
+            }
+            if (device.reports("agentUpdate")) {
                 // Update server app: the agent's own code, from the checkout it was installed from.
                 GlassButton(
                     text = stringResource(R.string.upd_app_button),

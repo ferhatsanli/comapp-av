@@ -243,6 +243,7 @@
     <string name="upd_app_needs_install">Deze update verandert ook de installatie. Voer op de computer uit: comapp-server update</string>
     <string name="upd_app_failed">De computer kon de update niet van GitHub halen (geen verbinding, lokale wijzigingen, of git vraagt om een wachtwoord). Voer op de computer uit: comapp-server update</string>
     <string name="upd_app_not_permitted">Deze knop heeft een nieuwere installatie op de computer nodig: voer het installatiescript nog één keer uit (install-linux.sh of install-macos.sh).</string>
+    <string name="upd_app_old_agent">Update server app heeft een nieuwere serverapp op de computer nodig. Voer het installatiescript één keer uit (install-macos.sh of install-linux.sh); daarna werkt deze knop het bij.</string>
     <string name="upd_app_error">De update is niet gelukt; de serverapp draait gewoon door zoals eerst.</string>
     <string name="upd_last_output">Laatste uitvoer %1$s</string>
     <string name="upd_step_app_store">App Store-apps bijwerken</string>

@@ -21,6 +21,12 @@ internal data class Device(
      * a feature, so a computer that has not reported yet shows everything.
      */
     fun supports(capability: String?): Boolean = capability == null || capabilities[capability] != false
+
+    /**
+     * Whether the agent said it can do [capability]. For commands an older agent doesn't know:
+     * it would never answer them, so their buttons need a clear "yes".
+     */
+    fun reports(capability: String): Boolean = capabilities[capability] == true
 }
 
 /** What an unpaired agent published under /pairing/{agentUid}. */
