@@ -16,8 +16,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // The watch counts from 100001 so its codes never collide with the phone app's.
-        versionCode = 100001
-        versionName = "1.0.0"
+        versionCode = 100002
+        versionName = "1.0.1"
     }
 
     buildTypes {
