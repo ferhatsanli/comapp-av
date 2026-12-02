@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "ComApp"
 include(":app")
 include(":wear")
+include(":shared")

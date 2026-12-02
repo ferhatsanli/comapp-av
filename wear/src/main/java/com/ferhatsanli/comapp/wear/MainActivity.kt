@@ -32,7 +32,7 @@ import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -71,7 +71,7 @@ private fun WatchApp() {
     if (signedIn == null) SignInScreen(auth) else ComputersScreen(auth, signedIn)
 }
 
-/** Google sign-in through Credential Manager, the same account as on the phone. */
+/** Google sign-in through Credential Manager ("Sign in with Google"), the same account as on the phone. */
 @Composable
 private fun SignInScreen(auth: FirebaseAuth) {
     val context = LocalContext.current
@@ -85,9 +85,9 @@ private fun SignInScreen(auth: FirebaseAuth) {
     fun signIn() {
         busy = true
         error = null
-        val option = GetGoogleIdOption.Builder()
-            .setServerClientId(context.getString(R.string.default_web_client_id))
-            .setFilterByAuthorizedAccounts(false)
+        // The "Sign in with Google" flow, not GetGoogleIdOption: that one's account picker
+        // crashes Samsung's Credential Manager on the Watch7 when "Continue" is tapped.
+        val option = GetSignInWithGoogleOption.Builder(context.getString(R.string.default_web_client_id))
             .build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         scope.launch {

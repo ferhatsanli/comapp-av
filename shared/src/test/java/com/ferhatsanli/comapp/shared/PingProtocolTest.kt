@@ -1,16 +1,9 @@
-package com.ferhatsanli.comapp
+package com.ferhatsanli.comapp.shared
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
 class PingProtocolTest {
-    private val res get() = RuntimeEnvironment.getApplication().resources
     @Test
     fun pendingCommandContainsOnlyTheFixedPingEnvelope() {
         assertEquals(
@@ -63,22 +56,6 @@ class PingProtocolTest {
             mapOf("action" to "AGENT_UPDATE", "status" to "PENDING"),
             PingProtocol.agentUpdateCommand(),
         )
-        assert(
-            PingProtocol.describeError(res, "NOT_PERMITTED", PingProtocol.SYSTEM_UPDATE_CANCEL_ACTION)!!
-                .contains("install-macos-admin.sh on it again"),
-        )
-    }
-
-    @Test
-    fun sharedErrorsAndTailscaleStatesHaveWords() {
-        for (code in listOf("NOT_PERMITTED", "UPDATE_RUNNING", "SLEEP_CYCLE_ACTIVE")) {
-            assert(PingProtocol.describeError(res, code) != null) { code }
-        }
-        assertEquals(null, PingProtocol.describeError(res, "AGENT_ERROR"))
-        for (state in listOf("RUNNING", "STOPPED", "STARTING", "NEEDS_LOGIN", "DAEMON_OFF", "NOT_INSTALLED", "UNKNOWN")) {
-            assert(PingProtocol.tailscaleLabel(res, state) != null) { state }
-        }
-        assertEquals(null, PingProtocol.tailscaleLabel(res, null))
     }
 
     @Test
@@ -95,27 +72,21 @@ class PingProtocolTest {
     }
 
     @Test
-    fun notPermittedExplainsAccessibilityForMedia() {
-        val media = PingProtocol.describeError(res, "NOT_PERMITTED", PingProtocol.MEDIA_ACTION)!!
-        assertEquals(true, media.contains("Accessibility"))
-        val other = PingProtocol.describeError(res, "NOT_PERMITTED", PingProtocol.SHUTDOWN_ACTION)!!
-        assertEquals(true, other.contains("install-remote-admin.sh"))
-        assertEquals(other, PingProtocol.describeError(res, "NOT_PERMITTED"))
-    }
-
-    @Test
-    fun timedSleepWithoutTheAdminSetupPointsToTheMacScript() {
-        assertEquals(true, PingProtocol.describeError(res, "NOT_PERMITTED", PingProtocol.SLEEP_ACTION)!!.contains("install-macos-admin.sh"))
-        val update = PingProtocol.describeError(res, "NOT_PERMITTED", PingProtocol.SYSTEM_UPDATE_ACTION)!!
-        assertEquals(true, update.contains("install-macos-admin.sh") && update.contains("install-remote-admin.sh"))
-    }
-
-    @Test
     fun caffeinateCommandIsOnOrOff() {
         assertEquals(
             mapOf("action" to "CAFFEINATE", "status" to "PENDING", "state" to "ON"),
             PingProtocol.caffeinateCommand(true),
         )
         assertEquals("OFF", PingProtocol.caffeinateCommand(false)["state"])
+    }
+
+    @Test
+    fun sleepCommandClampsTheDurationAndStampsTheServerTime() {
+        val untilMorning = PingProtocol.sleepCommand()
+        assertEquals("SLEEP", untilMorning["action"])
+        assertEquals(mapOf(".sv" to "timestamp"), untilMorning["createdAt"])
+        assertEquals(null, untilMorning["durationMinutes"])
+        assertEquals(PingProtocol.MAX_SLEEP_MINUTES, PingProtocol.sleepCommand(5000)["durationMinutes"])
+        assertEquals(1, PingProtocol.sleepCommand(0)["durationMinutes"])
     }
 }

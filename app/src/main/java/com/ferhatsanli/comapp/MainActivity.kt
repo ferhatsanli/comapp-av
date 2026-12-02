@@ -1,5 +1,9 @@
 package com.ferhatsanli.comapp
 
+import com.ferhatsanli.comapp.shared.CommandSender
+import com.ferhatsanli.comapp.shared.FirebaseCommandStore
+import com.ferhatsanli.comapp.shared.PingProtocol
+import com.ferhatsanli.comapp.shared.SendResult
 import com.ferhatsanli.comapp.ui.glass.GlassSectionHeader
 import com.ferhatsanli.comapp.ui.glass.GlassIconAction
 import androidx.compose.material.icons.filled.Add
@@ -703,39 +707,31 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
 
     // [upload], if given, is written to uploads/<commandId> first; the Rules only accept a
     // torrent-file command once its upload is there.
+    val commandStore = remember(database) { FirebaseCommandStore(database) }
     fun sendCommand(action: String, payload: Map<String, Any>, upload: Map<String, Any>? = null) {
-        val newCommand = dataRef("commands").push()
-        val id = newCommand.key
-        if (id == null) {
-            error = res.getString(R.string.err_no_command_id)
-            AppLog.error("Command", "$action: Could not allocate a command ID.")
-        } else {
-            commandStatus = null
-            errorCode = null
-            error = null
-            sending = true
-            val onFailure = { exception: Exception ->
-                sending = false
-                error = exception.localizedMessage ?: res.getString(R.string.err_send_failed, action)
-                AppLog.error("Command", "$action could not be sent: ${exception.localizedMessage}")
-            }
-            val writeCommand = {
-                newCommand.setValue(payload)
-                    .addOnSuccessListener {
-                        sending = false
-                        commandAction = action
-                        commandId = id
-                        commandStatus = "PENDING"
-                        AppLog.info("Command", "$action sent (${shortId(id)}), waiting for the agent")
-                    }
-                    .addOnFailureListener { exception -> onFailure(exception) }
-            }
-            if (upload == null) {
-                writeCommand()
-            } else {
-                dataRef("uploads").child(id).setValue(upload)
-                    .addOnSuccessListener { writeCommand() }
-                    .addOnFailureListener { exception -> onFailure(exception) }
+        commandStatus = null
+        errorCode = null
+        error = null
+        sending = true
+        CommandSender.sendCommand(commandStore, dataPath, payload, upload) { result ->
+            when (result) {
+                is SendResult.Sent -> {
+                    sending = false
+                    commandAction = action
+                    commandId = result.id
+                    commandStatus = "PENDING"
+                    AppLog.info("Command", "$action sent (${shortId(result.id)}), waiting for the agent")
+                }
+                SendResult.NoId -> {
+                    sending = false
+                    error = res.getString(R.string.err_no_command_id)
+                    AppLog.error("Command", "$action: Could not allocate a command ID.")
+                }
+                is SendResult.Failed -> {
+                    sending = false
+                    error = result.error.localizedMessage ?: res.getString(R.string.err_send_failed, action)
+                    AppLog.error("Command", "$action could not be sent: ${result.error.localizedMessage}")
+                }
             }
         }
     }
@@ -1265,7 +1261,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     if (request.minutes == null) {
                         stringResource(R.string.sleep_text_morning)
                     } else {
-                        stringResource(R.string.sleep_text_for, PingProtocol.formatDuration(res, request.minutes))
+                        stringResource(R.string.sleep_text_for, PingTexts.formatDuration(res, request.minutes))
                     },
                 )
             },
@@ -2000,7 +1996,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 ) {
                     listOf(2, 10, 30, 60, 120).forEach { minutes ->
                         GlassChip(
-                            text = PingProtocol.formatDuration(res, minutes),
+                            text = PingTexts.formatDuration(res, minutes),
                             onClick = {
                                 sleepHours = (minutes / 60).toString()
                                 sleepMinutes = (minutes % 60).toString()
@@ -2034,7 +2030,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 }
                 GlassButton(
                     text = if (sleepTotalValid) {
-                        stringResource(R.string.sleep_for, PingProtocol.formatDuration(res, sleepTotal))
+                        stringResource(R.string.sleep_for, PingTexts.formatDuration(res, sleepTotal))
                     } else {
                         stringResource(R.string.sleep_range)
                     },
@@ -2386,7 +2382,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                                         add("Sent" to "${timeFormat.format(java.util.Date(it))} (${formatRelativeTime(englishRes, it)})")
                                     }
                                     add("Status" to RecentCommands.outcome(command))
-                                    (PingProtocol.describeError(englishRes, command.errorCode, command.action)
+                                    (PingTexts.describeError(englishRes, command.errorCode, command.action)
                                         ?: DownloadProtocol.describeError(englishRes, command.errorCode))?.let { add("Why" to it) }
                                     addAll(command.details)
                                     add("ID" to command.id)
@@ -3369,7 +3365,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     power.batteryPercent?.let { Text(stringResource(R.string.si_battery, it.toString())) }
                     power.fanRpm?.let { Text(stringResource(R.string.si_fan, it.toString())) }
                     power.ecTempC?.let { Text(stringResource(R.string.si_ec_temp, it.toString())) }
-                    PingProtocol.tailscaleLabel(res, power.tailscale)?.let { Text(stringResource(R.string.si_tailscale, it)) }
+                    PingTexts.tailscaleLabel(res, power.tailscale)?.let { Text(stringResource(R.string.si_tailscale, it)) }
                     when (power.desktop) {
                         "ON" -> Text(stringResource(R.string.si_desktop_on))
                         "OFF" -> Text(stringResource(R.string.si_desktop_off))
@@ -3399,7 +3395,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     Text("Status: ${commandStatus ?: if (sending) "SENDING" else "WAITING"}")
                     if (commandStatus == "FAILED" && errorCode != null) {
                         Text("Error: $errorCode", color = MaterialTheme.colorScheme.error)
-                        (PingProtocol.describeError(englishRes, errorCode, commandAction) ?: DownloadProtocol.describeError(englishRes, errorCode))?.let {
+                        (PingTexts.describeError(englishRes, errorCode, commandAction) ?: DownloadProtocol.describeError(englishRes, errorCode))?.let {
                             Text(it, color = MaterialTheme.colorScheme.error)
                         }
                     }
