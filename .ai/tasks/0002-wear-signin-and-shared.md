@@ -1,5 +1,5 @@
 # 0002: Watch sign-in that works on the Watch7, and Phase 1 (shared module)
-Status: WAITING_CEO
+Status: DONE
 Branch: wear-app
 Plan: plans/pending/wear-app.md, Step 0.1 and Step 1.1 (replaces task 0001)
 Goal: the CEO signs in on the Watch7 and sees his paired computers, and phone and watch share the
