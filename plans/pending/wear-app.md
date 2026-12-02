@@ -128,6 +128,7 @@ Verified when: the list on the watch matches the phone's list for the same scan.
 | Connection | watch talks to Firebase itself, signs in with the same Google account | no rules change, works without the phone nearby |
 | Server online | `power/latest/reportedAt` younger than 3 min | no presence field exists; agent reports every 60 s |
 | Play Store | not in v1, installed by hand | Wear review must not delay the phone app's v1 |
+| Watch sign-in | try `GetSignInWithGoogleOption`; if Samsung's Credential Manager still crashes, hand the sign-in over from the phone through the Data Layer (task 0002) | `GetGoogleIdOption` crashes Samsung's system picker on the Watch7 (2026-12-02) |
 | Ring colors | green ONLINE, orange BUSY, red OFFLINE | user's choice, green matches the phone's SUCCESS light |
 | Design | standard Wear OS (Material) look, ComApp only in the ring | user's choice; may change after screenshots |
 | Version | watch app has its own versionName from 1.0.0, shown only in Settings; versionCode starts at 100001 | same package as the phone, so codes must never collide on Play later |

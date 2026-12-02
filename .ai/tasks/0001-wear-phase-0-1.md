@@ -1,6 +1,7 @@
 # 0001: Watch app, close Phase 0 and build Phase 1
-Status: BLOCKED
-Blocked: Step 0.1 sign-in already failed on the Watch7 (watch 1.0.1, 2026-12-02): tapping "Continue"
+Status: DONE
+Superseded by 0002 (Planner decision 2026-12-02).
+Was blocked: Step 0.1 sign-in already failed on the Watch7 (watch 1.0.1, 2026-12-02): tapping "Continue"
   in the account picker crashes the system com.android.credentialmanager (Samsung
   SecSignInWithProviderScreen.kt:75, ActivityNotFoundException: No Activity found to handle null),
   the app task is killed, black screen. Planner decides: try GetSignInWithGoogleOption, build the
