@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the app's texts for every language from tools/strings/*.py (one module per screen).
+"""Writes the app's texts for every language from tools/strings/*.py (one module per screen),
+and the watch app's texts from tools/strings/wear/*.py.
 
 Each module holds STRINGS = [(name, en, tr, nl), ...] and optionally
 PLURALS = [(name, {"one": en1, "other": en}, {"other": tr}, {"one": nl1, "other": nl}), ...].
@@ -12,8 +13,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = sorted((ROOT / "tools" / "strings").glob("*.py"))
-RES = ROOT / "app" / "src" / "main" / "res"
+# (modules, res folder): the phone app and the watch app each get their own strings.xml.
+TARGETS = [
+    (sorted((ROOT / "tools" / "strings").glob("*.py")), ROOT / "app" / "src" / "main" / "res"),
+    (sorted((ROOT / "tools" / "strings" / "wear").glob("*.py")), ROOT / "wear" / "src" / "main" / "res"),
+]
 LANGS = {"en": "values", "tr": "values-tr", "nl": "values-nl"}
 # Texts that are never translated (names, the share-sheet entry keeps its own place here too).
 FIXED = [
@@ -29,9 +33,9 @@ def escape(text):
     return text
 
 
-def load():
+def load(modules):
     strings, plurals, seen = list(FIXED), [], set()
-    for path in MODULES:
+    for path in modules:
         spec = importlib.util.spec_from_file_location(path.stem, path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -71,23 +75,24 @@ def render(lang, strings, plurals):
 
 
 def main():
-    strings, plurals = load()
-    for name, en, tr, nl in strings:
-        if (tr is None) != (nl is None):
-            sys.exit("%s: give both translations or neither" % name)
     stale = []
-    for lang, folder in LANGS.items():
-        path = RES / folder / "strings.xml"
-        text = render(lang, strings, plurals)
-        if "--check" in sys.argv:
-            if not path.exists() or path.read_text(encoding="utf-8") != text:
-                stale.append(str(path.relative_to(ROOT)))
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+    for modules, res in TARGETS:
+        strings, plurals = load(modules)
+        for name, en, tr, nl in strings:
+            if (tr is None) != (nl is None):
+                sys.exit("%s: give both translations or neither" % name)
+        for lang, folder in LANGS.items():
+            path = res / folder / "strings.xml"
+            text = render(lang, strings, plurals)
+            if "--check" in sys.argv:
+                if not path.exists() or path.read_text(encoding="utf-8") != text:
+                    stale.append(str(path.relative_to(ROOT)))
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+        print("%s: %d strings, %d plurals" % (res.relative_to(ROOT), len(strings), len(plurals)))
     if stale:
         sys.exit("out of date (run tools/build_strings.py): " + ", ".join(stale))
-    print("%d strings, %d plurals" % (len(strings), len(plurals)))
 
 
 if __name__ == "__main__":

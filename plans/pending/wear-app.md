@@ -5,7 +5,7 @@ around the round screen, Ping to the server, the Power commands, the network dev
 Power tile. Requested in chat on 2026-11-28, decisions settled 2026-12-02.
 Ticket: none yet (requested in chat).
 
-Status: **proposal, waiting for approval.** Branch `wear-app` (from `public-release`), one PR.
+Status: **approved 2026-12-02.** Branch `wear-app` (from `public-release`), one PR.
 Watch app version: 1.0.0 (separate from the phone app's 2.x line).
 
 ## What exists today (research)
@@ -25,7 +25,8 @@ Watch app version: 1.0.0 (separate from the phone app's 2.x line).
   `power/latest/reportedAt`.
 - `data/{id}/phone` is the phone app's presence (shown in the server app's window). **The watch
   must never write it**, or closing the watch app would mark the phone offline.
-- Strings come from `tools/strings/*.py` (EN/TR/NL) through `tools/build_strings.py`.
+- Strings come from `tools/strings/*.py` (EN/TR/NL) through `tools/build_strings.py`; the watch's
+  come from `tools/strings/wear/*.py` into `wear/src/main/res` (same generator, same `--check`).
 - CI (`android-build.yml`) runs `testDebugUnitTest assembleDebug` for every module.
 
 ## Phases
@@ -69,7 +70,7 @@ reaches the server.
 Files: `wear/src/main/**`, `tools/strings/wear.py` (new).
 
 #### Step 2.1: Status ring (Size: S)
-- Acceptance criteria: thin, glowing ring at the screen edge; slow heartbeat pulse in green when
+- Acceptance criteria: thin, glowing ring at the screen edge; slow heartbeat pulse in green (same green as the phone's SUCCESS light) when
   ONLINE, same pulse in orange when BUSY, solid red when OFFLINE; in ambient (always-on) mode a
   dim solid ring, no animation; the ring shows the default server.
 - Verification command: `./gradlew :wear:testDebugUnitTest :wear:assembleDebug`
@@ -127,6 +128,7 @@ Verified when: the list on the watch matches the phone's list for the same scan.
 | Connection | watch talks to Firebase itself, signs in with the same Google account | no rules change, works without the phone nearby |
 | Server online | `power/latest/reportedAt` younger than 3 min | no presence field exists; agent reports every 60 s |
 | Play Store | not in v1, installed by hand | Wear review must not delay the phone app's v1 |
+| Ring colors | green ONLINE, orange BUSY, red OFFLINE | user's choice, green matches the phone's SUCCESS light |
 | Design | standard Wear OS (Material) look, ComApp only in the ring | user's choice; may change after screenshots |
 | Version | watch app has its own versionName from 1.0.0, shown only in Settings; versionCode starts at 100001 | same package as the phone, so codes must never collide on Play later |
 | Branch | `wear-app` from `public-release`, one PR | user's choice |
@@ -147,7 +149,7 @@ Verified when: the list on the watch matches the phone's list for the same scan.
 ## Progress
 | Phase | Status |
 | --- | --- |
-| 0 Sign-in probe | not started |
+| 0 Sign-in probe | built, waiting for the test on the watch |
 | 1 Shared code | not started |
 | 2 Main screen | not started |
 | 3 Network | not started |
