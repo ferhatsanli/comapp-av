@@ -862,6 +862,54 @@ try {
     await assertFails(update(command(piDb, "ping-borrow"), { status: "FAILED", errorCode: "NEEDS_INSTALL", processingAt: null }));
   });
 
+  await check("ADB wireless: ADB_CONNECT shape, its result, its errors and adb's detail", async () => {
+    const cmd = (over) => ({ action: "ADB_CONNECT", status: "PENDING", host: "192.168.1.23", connectPort: 41235, ...over });
+    const claim = async (id, over) => {
+      await assertSucceeds(set(command(androidDb, id), cmd(over)));
+      await assertSucceeds(update(command(piDb, id), { status: "PROCESSING", processingAt: Date.now() }));
+    };
+    // Shape: host and connectPort are required; pairPort and pairCode come together.
+    await assertSucceeds(set(command(androidDb, "adb-pair"), cmd({ pairPort: 37099, pairCode: "123456" })));
+    await assertFails(set(command(androidDb, "adb-no-host"), cmd({ host: null })));
+    await assertFails(set(command(androidDb, "adb-no-port"), cmd({ connectPort: null })));
+    await assertFails(set(command(androidDb, "adb-port-only"), cmd({ pairPort: 37099 })));
+    await assertFails(set(command(androidDb, "adb-code-only"), cmd({ pairCode: "123456" })));
+    for (const [id, over] of [["adb-bad-ip", { host: "192.168.1.256" }], ["adb-name", { host: "phone.local" }],
+        ["adb-port-0", { connectPort: 0 }], ["adb-port-big", { connectPort: 65536 }], ["adb-port-frac", { connectPort: 5.5 }],
+        ["adb-code-5", { pairPort: 1, pairCode: "12345" }], ["adb-code-alpha", { pairPort: 1, pairCode: "12a456" }],
+        ["adb-code-num", { pairPort: 1, pairCode: 123456 }], ["adb-text", { text: "x" }]]) {
+      await assertFails(set(command(androidDb, id), cmd(over)));
+    }
+    await assertSucceeds(set(command(androidDb, "adb-tailscale"), cmd({ host: "100.101.102.103", connectPort: 65535 })));
+    // Other actions can't carry the adb fields.
+    await assertFails(set(command(androidDb, "ping-host"), { action: "PING", status: "PENDING", host: "192.168.1.23" }));
+    await assertFails(set(command(androidDb, "ping-code"), { action: "PING", status: "PENDING", pairPort: 1, pairCode: "123456" }));
+
+    // The agent: result with adb's line; it can't change what the phone asked for.
+    await claim("adb-ok");
+    await assertFails(update(command(piDb, "adb-ok"), { connectPort: 5555 }));
+    await assertFails(update(command(piDb, "adb-ok"), { status: "SUCCESS", result: "PONG", processingAt: null }));
+    await assertFails(update(command(piDb, "adb-ok"), { status: "SUCCESS", result: "ADB_CONNECTED", processingAt: null,
+      detail: "x".repeat(201) }));
+    await assertSucceeds(update(command(piDb, "adb-ok"), { status: "SUCCESS", result: "ADB_CONNECTED", processingAt: null,
+      detail: "connected to 192.168.1.23:41235" }));
+    await claim("adb-processing-detail");
+    await assertFails(update(command(piDb, "adb-processing-detail"), { detail: "too early" }));
+    for (const [id, code, allowed] of [["adb-e1", "ADB_PAIR_FAILED", true], ["adb-e2", "ADB_CONNECT_FAILED", true],
+        ["adb-e3", "NOT_SUPPORTED", true], ["adb-e4", "BAD_INPUT", true], ["adb-e5", "NOT_PERMITTED", true],
+        ["adb-e6", "NEEDS_INSTALL", false]]) {
+      await claim(id);
+      const write = update(command(piDb, id), { status: "FAILED", errorCode: code, processingAt: null, detail: "Failed: x" });
+      await (allowed ? assertSucceeds(write) : assertFails(write));
+    }
+    // Another action can't borrow the result, the errors or the detail.
+    await assertSucceeds(set(command(androidDb, "ping-adb"), { action: "PING", status: "PENDING" }));
+    await assertSucceeds(update(command(piDb, "ping-adb"), { status: "PROCESSING", processingAt: Date.now() }));
+    await assertFails(update(command(piDb, "ping-adb"), { status: "SUCCESS", result: "ADB_CONNECTED", processingAt: null }));
+    await assertFails(update(command(piDb, "ping-adb"), { status: "FAILED", errorCode: "ADB_CONNECT_FAILED", processingAt: null }));
+    await assertFails(update(command(piDb, "ping-adb"), { status: "SUCCESS", result: "PONG", processingAt: null, detail: "x" }));
+  });
+
   await check("Update cancel: SYSTEM_UPDATE_CANCEL, its result and errors; the report carries log, outputAt, CANCELLED", async () => {
     const cmd = (action, over) => ({ action, status: "PENDING", ...over });
     await assertSucceeds(set(command(androidDb, "upd-cancel"), cmd("SYSTEM_UPDATE_CANCEL")));

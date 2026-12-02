@@ -1,0 +1,26 @@
+# Developer Mode's ADB card (AdbCard.kt). Only developers see it, so it stays in English.
+E = None
+STRINGS = [
+    ("adb_title", "ADB wireless", E, E),
+    ("adb_desc", "The server computer runs adb pair (first time only) and adb connect to this phone.", E, E),
+    ("adb_hint", "On this phone: Developer options › Wireless debugging. The pairing port and code are under Pair device with pairing code.", E, E),
+    ("adb_this_phone", "This phone: %1$s", E, E),
+    ("adb_custom_ip", "Custom IP", E, E),
+    ("adb_custom_ip_sub", "Type the address yourself, e.g. the phone's Tailscale IP", E, E),
+    ("adb_ip", "IP address", E, E),
+    ("adb_pair_port", "Pair port", E, E),
+    ("adb_pair_code", "Pair code", E, E),
+    ("adb_connect_port", "Connect port", E, E),
+    ("adb_pair_note", "Leave both pair fields empty when this phone is already paired.", E, E),
+    ("adb_connect", "Connect", E, E),
+    ("adb_no_adb", "adb isn't installed on %1$s. Install Android SDK Platform Tools there (Linux: sudo dnf install android-tools).", E, E),
+    ("adb_old_agent", "%1$s runs an older server app. Update it (Commands › Update server system › Update server app), then try again.", E, E),
+    ("adb_no_wifi", "This phone isn't on Wi-Fi. Connect to Wi-Fi or turn on Custom IP.", E, E),
+    ("adb_bad_ip", "Type an IPv4 address, e.g. 100.101.102.103.", E, E),
+    ("adb_connected", "Connected. The phone is in adb devices on the server.", E, E),
+    ("adb_pair_failed", "Pairing failed. The code and port change every time you open Pair device with pairing code; type the new ones.", E, E),
+    ("adb_connect_failed", "Could not connect. Check the port on the Wireless debugging screen and that the server can reach this address.", E, E),
+    ("adb_not_permitted", "The server's setup is older than this card. On the computer, run: comapp-server update", E, E),
+    ("adb_bad_input", "The server refused these values.", E, E),
+    ("adb_error", "adb didn't answer in time or failed on the server.", E, E),
+]

@@ -37,4 +37,19 @@ internal object CardOrder {
         val ordered = saved.distinct().mapNotNull { byName[it] }
         return ordered + defaults.filter { it !in ordered }
     }
+
+    /**
+     * Moves [shown]`[from]` to where [shown]`[to]` is, inside [full]: the list on screen may
+     * leave cards out (info cards in landscape, Developer Mode cards), and those keep their places.
+     */
+    fun <T> moveShown(full: List<T>, shown: List<T>, from: Int, to: Int): List<T> {
+        if (from == to || from !in shown.indices || to !in shown.indices) return full
+        val moved = shown[from]
+        val target = shown[to]
+        val result = full.toMutableList()
+        result.remove(moved)
+        val at = result.indexOf(target)
+        result.add(if (to > from) at + 1 else at, moved)
+        return result
+    }
 }

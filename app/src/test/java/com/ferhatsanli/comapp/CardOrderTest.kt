@@ -44,4 +44,16 @@ class CardOrderTest {
             CardOrder.decode("not a line\n=NOKEY\nPOWER=SLEEP,\n\n"),
         )
     }
+
+    @Test
+    fun movingAmongShownCardsKeepsHiddenOnesInPlace() {
+        val full = listOf("A", "info", "B", "dev", "C")
+        val shown = listOf("A", "B", "C")
+        assertEquals(listOf("info", "B", "A", "dev", "C"), CardOrder.moveShown(full, shown, 0, 1))
+        assertEquals(listOf("C", "A", "info", "B", "dev"), CardOrder.moveShown(full, shown, 2, 0))
+        // With nothing hidden it is a plain move.
+        assertEquals(listOf("B", "C", "A"), CardOrder.moveShown(listOf("A", "B", "C"), listOf("A", "B", "C"), 0, 2))
+        assertEquals(full, CardOrder.moveShown(full, shown, 1, 1))
+        assertEquals(full, CardOrder.moveShown(full, shown, 0, 9))
+    }
 }

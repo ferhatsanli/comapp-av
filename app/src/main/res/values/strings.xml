@@ -40,6 +40,28 @@
     <string name="computers_name_label">Name of this computer</string>
     <string name="computers_save_name">Save name</string>
     <string name="computers_remove_this">Remove this computer</string>
+    <string name="adb_title" translatable="false">ADB wireless</string>
+    <string name="adb_desc" translatable="false">The server computer runs adb pair (first time only) and adb connect to this phone.</string>
+    <string name="adb_hint" translatable="false">On this phone: Developer options › Wireless debugging. The pairing port and code are under Pair device with pairing code.</string>
+    <string name="adb_this_phone" translatable="false">This phone: %1$s</string>
+    <string name="adb_custom_ip" translatable="false">Custom IP</string>
+    <string name="adb_custom_ip_sub" translatable="false">Type the address yourself, e.g. the phone\'s Tailscale IP</string>
+    <string name="adb_ip" translatable="false">IP address</string>
+    <string name="adb_pair_port" translatable="false">Pair port</string>
+    <string name="adb_pair_code" translatable="false">Pair code</string>
+    <string name="adb_connect_port" translatable="false">Connect port</string>
+    <string name="adb_pair_note" translatable="false">Leave both pair fields empty when this phone is already paired.</string>
+    <string name="adb_connect" translatable="false">Connect</string>
+    <string name="adb_no_adb" translatable="false">adb isn\'t installed on %1$s. Install Android SDK Platform Tools there (Linux: sudo dnf install android-tools).</string>
+    <string name="adb_old_agent" translatable="false">%1$s runs an older server app. Update it (Commands › Update server system › Update server app), then try again.</string>
+    <string name="adb_no_wifi" translatable="false">This phone isn\'t on Wi-Fi. Connect to Wi-Fi or turn on Custom IP.</string>
+    <string name="adb_bad_ip" translatable="false">Type an IPv4 address, e.g. 100.101.102.103.</string>
+    <string name="adb_connected" translatable="false">Connected. The phone is in adb devices on the server.</string>
+    <string name="adb_pair_failed" translatable="false">Pairing failed. The code and port change every time you open Pair device with pairing code; type the new ones.</string>
+    <string name="adb_connect_failed" translatable="false">Could not connect. Check the port on the Wireless debugging screen and that the server can reach this address.</string>
+    <string name="adb_not_permitted" translatable="false">The server\'s setup is older than this card. On the computer, run: comapp-server update</string>
+    <string name="adb_bad_input" translatable="false">The server refused these values.</string>
+    <string name="adb_error" translatable="false">adb didn\'t answer in time or failed on the server.</string>
     <string name="cat_commands">Commands</string>
     <string name="cat_commands_sub">Speak · Update server system</string>
     <string name="cat_power">Power</string>

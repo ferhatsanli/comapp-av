@@ -5,8 +5,7 @@ this phone over wireless debugging: `adb pair <phone-ip>:<pair-port> <code>` (wh
 fields are filled), then `adb connect <phone-ip>:<connect-port>`. The phone's IP is filled in
 by the app. Requested in chat on 2026-12-02.
 
-Status: **questions answered, waiting for approval.**
-Versions: app 2.15.0 (Deck Mode moves to 2.16.0), agent 2.12.0.
+Status: **approved 2026-12-02; built.** Versions: app 2.15.0, agent 2.12.0.
 
 ## What exists today (research)
 
@@ -87,7 +86,11 @@ Files: `MainActivity.kt` (new `CardId.ADB`), `AdbCard.kt` (new), `PingProtocol.k
 | Which adb | Android SDK's first, then PATH | Two adb versions kill each other's server; Android Studio uses the SDK's |
 | adb's output | Shown on the card (`detail`, 200 chars) | Developer Mode only; the reason of a failure is right there |
 | Disconnect button | Not now | Turning off Wireless debugging on the phone ends it |
-| Phone address | Wi-Fi IPv4, read by the app | adb pairing works on the local network; no Wi-Fi means no card action |
+| Phone address | Wi-Fi IPv4, read by the app; a "Custom IP" switch lets you type one (Tailscale) | Asked 2026-12-02: Tailscale must work too |
+| Linux | Root-owned helper `comapp-adb` runs adb as the admin (INSTALLED_BY), arguments checked | Public release: the comapp-agent account can't read the admin's SDK or use their keys; the phone must show up in the admin's own `adb devices` |
+| Setup hash | Covers install-linux.sh and the root helpers | A changed helper now also makes Update server app say "run comapp-server update" |
+| Card texts | English only | Developer Mode only; the standing rule keeps developer items in English |
+| Older server app | Card says "update the server app" when no `adb` capability is reported | An old agent ignores ADB_CONNECT, which would leave the command pending |
 
 ## Not yet specified
 - Nothing open.
@@ -98,9 +101,15 @@ Files: `MainActivity.kt` (new `CardId.ADB`), `AdbCard.kt` (new), `PingProtocol.k
 - Never: a shell command built from user input; the pairing code in a log line; adb
   disconnect, install or shell commands from the phone in this plan.
 
+## Known limits
+- adb's server runs under the agent's service on both systems; restarting the agent may end it,
+  and the phone then needs Connect again.
+- On Linux the helper looks only in `~/Android/Sdk` and `/usr/bin`, `/usr/local/bin`; an SDK
+  elsewhere isn't found.
+
 ## Progress
 | Phase | Status |
 | --- | --- |
-| 1 agent | not started |
-| 2 rules | not started |
-| 3 card | not started |
+| 1 agent | done (comapp-agent f68f7f3) |
+| 2 rules | done |
+| 3 card | done, CI pending |

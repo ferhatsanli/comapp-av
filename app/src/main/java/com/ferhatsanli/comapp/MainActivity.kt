@@ -208,7 +208,7 @@ private data class NetworkDevice(val mac: String, val ip: String, val name: Stri
 private enum class CardKind { INTERACTIVE, INFO }
 
 /** Every card that can be moved around in reorder mode; the names are what gets saved. */
-private enum class CardId(val kind: CardKind, val capability: String? = null) {
+private enum class CardId(val kind: CardKind, val capability: String? = null, val developerOnly: Boolean = false) {
     PING(CardKind.INTERACTIVE),
     SPEAK(CardKind.INTERACTIVE, "speak"),
     MEDIA(CardKind.INTERACTIVE, "media"),
@@ -224,6 +224,8 @@ private enum class CardId(val kind: CardKind, val capability: String? = null) {
     CONSOLE(CardKind.INTERACTIVE), // the Console category has its own tool list in landscape
     TAILSCALE(CardKind.INTERACTIVE, "tailscale"),
     SYSTEM_UPDATE(CardKind.INTERACTIVE, "systemUpdate"),
+    // Developer Mode only; it says itself when the computer has no adb (AdbCard.kt).
+    ADB(CardKind.INTERACTIVE, developerOnly = true),
     POWER_HISTORY(CardKind.INFO, "powerHistory"),
     RECENT_COMMANDS(CardKind.INFO), // Console: in landscape it's one of the Console tools
 }
@@ -243,7 +245,7 @@ private enum class Category(
         R.string.cat_commands,
         R.string.cat_commands_sub,
         GlassColors.Blue,
-        listOf(CardId.SPEAK, CardId.MEDIA, CardId.APPS, CardId.SYSTEM_UPDATE),
+        listOf(CardId.SPEAK, CardId.MEDIA, CardId.APPS, CardId.SYSTEM_UPDATE, CardId.ADB),
         { tint -> drawCommandsIcon(tint) },
     ),
     POWER(
@@ -476,6 +478,8 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     // it started from, so the card can say when the new version has come up.
     var agentUpdateOutcome by remember { mutableStateOf<String?>(null) }
     var agentUpdateFrom by remember { mutableStateOf<String?>(null) }
+    // ADB card: how the last ADB_CONNECT ended, with adb's own last line.
+    var adbOutcome by remember { mutableStateOf<AdbConnect.Outcome?>(null) }
     var updateLogOpen by rememberSaveable { mutableStateOf(false) }
     // Caffeinate: what the switch was just set to, until the agent reports the real state.
     var caffeinateWanted by remember { mutableStateOf<Boolean?>(null) }
@@ -823,6 +827,13 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     commandStatus = newStatus
                     errorCode = newErrorCode
                     error = null
+                    if (commandAction == AdbConnect.ACTION && (newStatus == "SUCCESS" || newStatus == "FAILED")) {
+                        adbOutcome = AdbConnect.Outcome(
+                            success = newStatus == "SUCCESS",
+                            errorCode = newErrorCode,
+                            detail = snapshot.child("detail").getValue(String::class.java),
+                        )
+                    }
                     if (commandAction == PingProtocol.AGENT_UPDATE_ACTION) {
                         when (newStatus) {
                             "SUCCESS" -> agentUpdateOutcome = snapshot.child("result").getValue(String::class.java)
@@ -2900,6 +2911,28 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
         }
     }
 
+    // The cards a category shows now: Developer Mode's own cards only while it is on.
+    fun visibleCards(category: Category): List<CardId> =
+        (cardOrders[category] ?: category.cards).filter { developerMode || !it.developerOnly }
+
+    val adbCard: @Composable () -> Unit = {
+        AdbCard(
+            serverName = device.name,
+            capabilities = device.capabilities,
+            wifiIp = rememberWifiIpv4(),
+            canSend = canSend && !serverAsleep,
+            loading = sending && activeButton == "adb",
+            working = activeButton == "adb" && commandPending,
+            outcome = adbOutcome,
+            onConnect = { command ->
+                activeButton = "adb"
+                adbOutcome = null
+                AppLog.info("ADB", "Asking the server to ${if (command.containsKey("pairPort")) "pair and connect" else "connect"} to ${command["host"]}:${command["connectPort"]}")
+                sendCommand(AdbConnect.ACTION, command)
+            },
+        )
+    }
+
     val cardContent: @Composable (CardId) -> Unit = { id ->
         if (!device.supports(id.capability)) {
             // The agent on this computer said it cannot do this (see Device.supports).
@@ -2930,6 +2963,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
             CardId.CONSOLE -> consoleCard()
             CardId.TAILSCALE -> tailscaleRow()
             CardId.SYSTEM_UPDATE -> systemUpdateCard()
+            CardId.ADB -> adbCard()
             CardId.POWER_HISTORY -> powerHistoryCard()
             CardId.RECENT_COMMANDS -> recentCommandsCard()
         }
@@ -2941,14 +2975,13 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             reorderHint()
+            val shown = visibleCards(category)
             ReorderableColumn(
-                items = cardOrders[category] ?: category.cards,
+                items = shown,
                 itemKey = { it },
                 enabled = reordering,
                 onMove = { from, to ->
-                    val cards = (cardOrders[category] ?: category.cards).toMutableList()
-                    cards.add(to, cards.removeAt(from))
-                    cardOrders[category] = cards
+                    cardOrders[category] = CardOrder.moveShown(cardOrders[category] ?: category.cards, shown, from, to)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 accent = category.accent,
@@ -3030,7 +3063,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     // Landscape folder of a category: its interactive cards (in the user's order, reorderable),
     // then a button for each info card, which opens that card in the right pane.
     val landscapeFolder: @Composable (Category) -> Unit = { category ->
-        val cards = cardOrders[category] ?: category.cards
+        val cards = visibleCards(category)
         val interactive = cards.filter { it.kind == CardKind.INTERACTIVE }
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -3042,15 +3075,8 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 itemKey = { it },
                 enabled = reordering,
                 onMove = { from, to ->
-                    // Move within the full order, so the info cards keep their places.
-                    val full = (cardOrders[category] ?: category.cards).toMutableList()
-                    val shown = full.filter { it.kind == CardKind.INTERACTIVE }
-                    val moved = shown[from]
-                    val target = shown[to]
-                    full.remove(moved)
-                    val at = full.indexOf(target)
-                    full.add(if (to > from) at + 1 else at, moved)
-                    cardOrders[category] = full
+                    // Move within the full order, so the info and hidden cards keep their places.
+                    cardOrders[category] = CardOrder.moveShown(cardOrders[category] ?: category.cards, interactive, from, to)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 accent = category.accent,
@@ -3179,8 +3205,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                             // The header (and its reorder button) isn't on screen inside a
                             // folder, so the folder bar carries its own - when there are at
                             // least two cards here to reorder. Console lists tools, not cards.
-                            val interactiveCount = (cardOrders[category] ?: category.cards)
-                                .count { it.kind == CardKind.INTERACTIVE }
+                            val interactiveCount = visibleCards(category).count { it.kind == CardKind.INTERACTIVE }
                             if (category != Category.CONSOLE && interactiveCount >= 2) reorderButton()
                         }
                         if (category == Category.CONSOLE) consoleTools() else landscapeFolder(category)
@@ -3348,6 +3373,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                                 PingProtocol.TAILSCALE_ACTION -> "Tailscale switched."
                                 PingProtocol.SYSTEM_UPDATE_ACTION -> "Update started - follow it on the Update server system card."
                                 PingProtocol.SYSTEM_UPDATE_CANCEL_ACTION -> "Update cancelled."
+                                AdbConnect.ACTION -> "adb on the server is connected to this phone."
                                 DownloadProtocol.ACTION -> "Download started on the server computer - follow it under Downloads."
                                 else -> "PONG received from the agent."
                             },
