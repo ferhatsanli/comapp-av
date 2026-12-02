@@ -47,26 +47,24 @@ class RecentCommandsCancelTest {
     @Test
     fun cancelAllNeedsASecondTap() {
         var calls = 0
-        rule.mainClock.autoAdvance = false  // the confirm window is timed; step the clock by hand
-        rule.setContent { CancelAllUnfinished(3) { calls++ } }
-        rule.mainClock.advanceTimeByFrame()
-        rule.onNodeWithText("Cancel all unfinished (3)").performClick()
-        rule.mainClock.advanceTimeBy(500)
+        var time = 1_000L
+        rule.setContent { CancelAllUnfinished(3, now = { time }) { calls++ } }
+        rule.onNodeWithTag("cancel_all").performClick()
         assertEquals("the first tap only asks", 0, calls)
-        rule.onNodeWithText("Tap again to cancel 3").performClick()
-        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("Tap again to cancel 3").assertExists()
+        time += 1_000
+        rule.onNodeWithTag("cancel_all").performClick()
         assertEquals(1, calls)
     }
 
     @Test
-    fun cancelAllForgetsTheFirstTapAfterAWhile() {
+    fun aLateSecondTapOnlyAsksAgain() {
         var calls = 0
-        rule.mainClock.autoAdvance = false
-        rule.setContent { CancelAllUnfinished(2) { calls++ } }
-        rule.mainClock.advanceTimeByFrame()
-        rule.onNodeWithText("Cancel all unfinished (2)").performClick()
-        rule.mainClock.advanceTimeBy(CANCEL_ALL_CONFIRM_MILLIS + 500)
-        rule.onNodeWithText("Cancel all unfinished (2)").performClick()
+        var time = 1_000L
+        rule.setContent { CancelAllUnfinished(2, now = { time }) { calls++ } }
+        rule.onNodeWithTag("cancel_all").performClick()
+        time += CANCEL_ALL_CONFIRM_MILLIS + 1
+        rule.onNodeWithTag("cancel_all").performClick()
         assertEquals(0, calls)
     }
 

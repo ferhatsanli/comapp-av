@@ -31,25 +31,32 @@ internal const val CANCEL_ALL_CONFIRM_MILLIS = 3_000L
  * cancel everything.
  */
 @Composable
-internal fun CancelAllUnfinished(count: Int, onCancelAll: () -> Unit) {
+internal fun CancelAllUnfinished(
+    count: Int,
+    now: () -> Long = System::currentTimeMillis,
+    onCancelAll: () -> Unit,
+) {
     if (count <= 0) return
-    var confirm by remember { mutableStateOf(false) }
-    LaunchedEffect(confirm) {
-        if (confirm) {
+    // When the first tap was made; a second tap counts only within CANCEL_ALL_CONFIRM_MILLIS.
+    var askedAt by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(askedAt) {
+        if (askedAt != null) {
             delay(CANCEL_ALL_CONFIRM_MILLIS)
-            confirm = false
+            askedAt = null  // only the label; the tap itself checks the time
         }
     }
+    val asked = askedAt
     GlassButton(
-        text = if (confirm) "Tap again to cancel $count" else "Cancel all unfinished ($count)",
+        text = if (asked != null) "Tap again to cancel $count" else "Cancel all unfinished ($count)",
         accent = GlassColors.Red,
-        prominent = confirm,
+        prominent = asked != null,
         onClick = {
-            if (confirm) {
-                confirm = false
+            val time = now()
+            if (asked != null && time - asked <= CANCEL_ALL_CONFIRM_MILLIS) {
+                askedAt = null
                 onCancelAll()
             } else {
-                confirm = true
+                askedAt = time
             }
         },
         modifier = Modifier.testTag("cancel_all"),
