@@ -45,6 +45,8 @@ ACTIONS = {
     "AGENT_UPDATE": ("AGENT_UPDATING", "AGENT_UP_TO_DATE"),
     # Developer Mode: the server runs adb pair (optional) and adb connect to this phone.
     "ADB_CONNECT": "ADB_CONNECTED",
+    # Developer Mode: adb kill-server and start-server on the server.
+    "ADB_RESTART": "ADB_RESTARTED",
 }
 ADB_FIELDS = ("host", "connectPort", "pairPort", "pairCode")
 
@@ -148,9 +150,10 @@ def command_rules():
         # Pairing is optional, but its port and code come together.
         " && ((%s === 'ADB_CONNECT' && newData.child('pairPort').exists() === newData.child('pairCode').exists())"
         " || (%s !== 'ADB_CONNECT' && !newData.child('pairPort').exists() && !newData.child('pairCode').exists()))" % (a, a) +
-        # adb's last output line, written by the agent when ADB_CONNECT finishes.
-        " && (!newData.child('detail').exists() || (%s === 'ADB_CONNECT' && (%s === 'SUCCESS' || %s === 'FAILED')))"
-        % (a, "newData.child('status').val()", "newData.child('status').val()") +
+        # adb's last output line, written by the agent when an adb command finishes.
+        " && (!newData.child('detail').exists() || ((%s === 'ADB_CONNECT' || %s === 'ADB_RESTART')"
+        " && (%s === 'SUCCESS' || %s === 'FAILED')))"
+        % (a, a, "newData.child('status').val()", "newData.child('status').val()") +
         " && ((%s === 'MEDIA' && newData.child('media').val() === 'VOLUME') === newData.child('volume').exists())" % a +
         " && ((%s === 'DOWNLOAD_ADD' && newData.child('source').exists() && ((newData.child('source').val() === 'TORRENT_FILE'"
         " && !newData.child('url').exists()) || (newData.child('source').val() !== 'TORRENT_FILE' && newData.child('url').exists())))"
@@ -169,13 +172,15 @@ def command_rules():
         " || (%s && %s === 'DOWNLOAD_ADD')"
         " || (newData.val() === 'BAD_INPUT' && (%s === 'OPEN_APP' || %s === 'ADB_CONNECT'))"
         " || (newData.val() === 'NOT_PERMITTED' && (%s === 'TAILSCALE' || %s === 'SYSTEM_UPDATE' || %s === 'MEDIA'"
-        " || %s === 'SLEEP' || %s === 'SYSTEM_UPDATE_CANCEL' || %s === 'AGENT_UPDATE' || %s === 'ADB_CONNECT'))"
+        " || %s === 'SLEEP' || %s === 'SYSTEM_UPDATE_CANCEL' || %s === 'AGENT_UPDATE' || %s === 'ADB_CONNECT'"
+        " || %s === 'ADB_RESTART'))"
         " || ((newData.val() === 'ADB_PAIR_FAILED' || newData.val() === 'ADB_CONNECT_FAILED') && %s === 'ADB_CONNECT')"
+        " || (newData.val() === 'ADB_RESTART_FAILED' && %s === 'ADB_RESTART')"
         " || (newData.val() === 'UPDATE_RUNNING' && (%s === 'SYSTEM_UPDATE' || %s === 'SLEEP' || %s === 'SHUTDOWN'"
         " || %s === 'RESTART'))"
         " || (newData.val() === 'SLEEP_CYCLE_ACTIVE' && %s === 'SLEEP')"
         " || ((newData.val() === 'NEEDS_INSTALL' || newData.val() === 'UPDATE_FAILED') && %s === 'AGENT_UPDATE'))"
-        % (any_of("newData.val()", ("NOT_A_FILE", "NO_SPACE", "BAD_INPUT", "ENGINE_DOWN")), pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa)
+        % (any_of("newData.val()", ("NOT_A_FILE", "NO_SPACE", "BAD_INPUT", "ENGINE_DOWN")), pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa, pa)
     )
     return {
         # The user reads everything under /users/{uid} anyway (it is all theirs); the agent

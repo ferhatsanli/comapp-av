@@ -61,6 +61,9 @@
     <string name="adb_connect_failed" translatable="false">Could not connect. Check the port on the Wireless debugging screen and that the server can reach this address.</string>
     <string name="adb_not_permitted" translatable="false">The server\'s setup is older than this card. On the computer, run: comapp-server update</string>
     <string name="adb_bad_input" translatable="false">The server refused these values.</string>
+    <string name="adb_restart" translatable="false">Restart the adb server</string>
+    <string name="adb_restarted" translatable="false">adb server restarted. Press Connect again.</string>
+    <string name="adb_restart_failed" translatable="false">The adb server didn\'t start again on the server.</string>
     <string name="adb_error" translatable="false">adb didn\'t answer in time or failed on the server.</string>
     <string name="cat_commands">Commands</string>
     <string name="cat_commands_sub">Speak · Update server system</string>

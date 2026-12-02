@@ -910,6 +910,28 @@ try {
     await assertFails(update(command(piDb, "ping-adb"), { status: "SUCCESS", result: "PONG", processingAt: null, detail: "x" }));
   });
 
+  await check("ADB restart: ADB_RESTART takes no fields; its result, errors and adb's detail", async () => {
+    const claim = async (id) => {
+      await assertSucceeds(set(command(androidDb, id), { action: "ADB_RESTART", status: "PENDING" }));
+      await assertSucceeds(update(command(piDb, id), { status: "PROCESSING", processingAt: Date.now() }));
+    };
+    await assertFails(set(command(androidDb, "adbr-host"), { action: "ADB_RESTART", status: "PENDING", host: "192.168.1.23" }));
+    await assertFails(set(command(androidDb, "adbr-text"), { action: "ADB_RESTART", status: "PENDING", text: "x" }));
+    await claim("adbr-ok");
+    await assertFails(update(command(piDb, "adbr-ok"), { status: "SUCCESS", result: "ADB_CONNECTED", processingAt: null }));
+    await assertSucceeds(update(command(piDb, "adbr-ok"), { status: "SUCCESS", result: "ADB_RESTARTED", processingAt: null,
+      detail: "* daemon started successfully" }));
+    for (const [id, code, allowed] of [["adbr-1", "ADB_RESTART_FAILED", true], ["adbr-2", "NOT_SUPPORTED", true],
+        ["adbr-3", "NOT_PERMITTED", true], ["adbr-4", "ADB_PAIR_FAILED", false], ["adbr-5", "BAD_INPUT", false]]) {
+      await claim(id);
+      const write = update(command(piDb, id), { status: "FAILED", errorCode: code, processingAt: null, detail: "x" });
+      await (allowed ? assertSucceeds(write) : assertFails(write));
+    }
+    await assertSucceeds(set(command(androidDb, "ping-adbr"), { action: "PING", status: "PENDING" }));
+    await assertSucceeds(update(command(piDb, "ping-adbr"), { status: "PROCESSING", processingAt: Date.now() }));
+    await assertFails(update(command(piDb, "ping-adbr"), { status: "FAILED", errorCode: "ADB_RESTART_FAILED", processingAt: null }));
+  });
+
   await check("Update cancel: SYSTEM_UPDATE_CANCEL, its result and errors; the report carries log, outputAt, CANCELLED", async () => {
     const cmd = (action, over) => ({ action, status: "PENDING", ...over });
     await assertSucceeds(set(command(androidDb, "upd-cancel"), cmd("SYSTEM_UPDATE_CANCEL")));

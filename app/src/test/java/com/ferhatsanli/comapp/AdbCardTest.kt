@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +25,7 @@ class AdbCardTest {
     val rule = createComposeRule()
 
     private val sent = mutableListOf<Map<String, Any>>()
+    private var restarts = 0
 
     private fun show(
         capabilities: Map<String, Boolean> = mapOf("adb" to true),
@@ -40,6 +42,7 @@ class AdbCardTest {
                 working = false,
                 outcome = outcome,
                 onConnect = { sent += it },
+                onRestart = { restarts++ },
             )
         }
     }
@@ -104,5 +107,26 @@ class AdbCardTest {
         show(outcome = AdbConnect.Outcome(false, "ADB_PAIR_FAILED", "Failed: Wrong password or connection was dropped."))
         rule.onNodeWithText("Pairing failed", substring = true).assertExists()
         rule.onNodeWithText("Failed: Wrong password or connection was dropped.").assertExists()
+    }
+
+    @Test
+    fun restartButtonRestartsTheAdbServer() {
+        show()
+        rule.onNodeWithContentDescription("Restart the adb server").assertIsEnabled().performClick()
+        assertEquals(1, restarts)
+        assertEquals(mapOf("action" to "ADB_RESTART", "status" to "PENDING"), AdbConnect.restartCommand())
+    }
+
+    @Test
+    fun restartIsPassiveWithoutAdb() {
+        show(capabilities = mapOf("adb" to false))
+        rule.onNodeWithContentDescription("Restart the adb server").assertIsNotEnabled()
+    }
+
+    @Test
+    fun restartOutcome() {
+        show(outcome = AdbConnect.Outcome(true, null, "* daemon started successfully", AdbConnect.RESTART_ACTION))
+        rule.onNodeWithText("adb server restarted. Press Connect again.").assertExists()
+        rule.onNodeWithText("* daemon started successfully").assertExists()
     }
 }

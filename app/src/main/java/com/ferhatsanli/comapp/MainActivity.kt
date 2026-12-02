@@ -827,11 +827,13 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     commandStatus = newStatus
                     errorCode = newErrorCode
                     error = null
-                    if (commandAction == AdbConnect.ACTION && (newStatus == "SUCCESS" || newStatus == "FAILED")) {
+                    val adbAction = commandAction == AdbConnect.ACTION || commandAction == AdbConnect.RESTART_ACTION
+                    if (adbAction && (newStatus == "SUCCESS" || newStatus == "FAILED")) {
                         adbOutcome = AdbConnect.Outcome(
                             success = newStatus == "SUCCESS",
                             errorCode = newErrorCode,
                             detail = snapshot.child("detail").getValue(String::class.java),
+                            action = commandAction,
                         )
                     }
                     if (commandAction == PingProtocol.AGENT_UPDATE_ACTION) {
@@ -2930,6 +2932,13 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 AppLog.info("ADB", "Asking the server to ${if (command.containsKey("pairPort")) "pair and connect" else "connect"} to ${command["host"]}:${command["connectPort"]}")
                 sendCommand(AdbConnect.ACTION, command)
             },
+            restartWorking = activeButton == "adbRestart" && commandPending,
+            onRestart = {
+                activeButton = "adbRestart"
+                adbOutcome = null
+                AppLog.info("ADB", "Asking the server to restart its adb server")
+                sendCommand(AdbConnect.RESTART_ACTION, AdbConnect.restartCommand())
+            },
         )
     }
 
@@ -3374,6 +3383,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                                 PingProtocol.SYSTEM_UPDATE_ACTION -> "Update started - follow it on the Update server system card."
                                 PingProtocol.SYSTEM_UPDATE_CANCEL_ACTION -> "Update cancelled."
                                 AdbConnect.ACTION -> "adb on the server is connected to this phone."
+                                AdbConnect.RESTART_ACTION -> "adb server restarted on the server."
                                 DownloadProtocol.ACTION -> "Download started on the server computer - follow it under Downloads."
                                 else -> "PONG received from the agent."
                             },

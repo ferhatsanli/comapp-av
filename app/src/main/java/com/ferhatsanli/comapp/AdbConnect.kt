@@ -10,6 +10,8 @@ package com.ferhatsanli.comapp
 internal object AdbConnect {
     const val ACTION = "ADB_CONNECT"
     const val RESULT = "ADB_CONNECTED"
+    const val RESTART_ACTION = "ADB_RESTART"
+    const val RESTART_RESULT = "ADB_RESTARTED"
     const val CAPABILITY = "adb"
     const val CODE_LENGTH = 6
     const val PORT_LENGTH = 5
@@ -68,6 +70,9 @@ internal object AdbConnect {
         return command
     }
 
-    /** How the last ADB_CONNECT ended: SUCCESS or FAILED, the error code, adb's last line. */
-    data class Outcome(val success: Boolean, val errorCode: String?, val detail: String?)
+    /** adb kill-server, then adb start-server on the server; the Rules allow no other field. */
+    fun restartCommand(): Map<String, Any> = mapOf("action" to RESTART_ACTION, "status" to "PENDING")
+
+    /** How the last ADB_CONNECT or ADB_RESTART ([action]) ended: success, the error code, adb's last line. */
+    data class Outcome(val success: Boolean, val errorCode: String?, val detail: String?, val action: String = ACTION)
 }

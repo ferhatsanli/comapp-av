@@ -463,16 +463,18 @@ fun GlassContentButton(
     description: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val palette = LocalGlassPalette.current
     Box(
         modifier
             .size(32.dp)
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(ChipShape)
             .background(palette.chipFill)
             .border(1.dp, Brush.linearGradient(listOf(palette.rimTop, palette.rimBottom)), ChipShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
