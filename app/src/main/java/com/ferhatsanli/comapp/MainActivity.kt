@@ -2303,6 +2303,32 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     val recentCommandsCard: @Composable () -> Unit = {
         val palette = LocalGlassPalette.current
         val timeFormat = remember { java.text.SimpleDateFormat("d MMM HH:mm:ss", java.util.Locale.getDefault()) }
+        // Every command that hasn't finished, not only the last few shown, for "Cancel all".
+        var unfinished by remember { mutableStateOf<List<String>>(emptyList()) }
+        DisposableEffect(database, user.uid) {
+            val commandsRef = dataRef("commands")
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    unfinished = RecentCommands.unfinished(
+                        snapshot.children.associate { (it.key ?: "") to it.child("status").getValue(String::class.java) },
+                    )
+                }
+
+                override fun onCancelled(databaseError: DatabaseError) {
+                    AppLog.warn("Console", "Could not read the unfinished commands: ${databaseError.message}")
+                }
+            }
+            commandsRef.addValueEventListener(listener)
+            onDispose { commandsRef.removeEventListener(listener) }
+        }
+        fun cancelCommand(id: String) {
+            dataRef("commands").child(id).updateChildren(RecentCommands.cancelUpdate())
+                .addOnSuccessListener { AppLog.info("Console", "Cancelled command ${shortId(id)}") }
+                .addOnFailureListener { exception ->
+                    // Most often it finished in the meantime; the Rules then refuse the cancel.
+                    AppLog.warn("Console", "Could not cancel ${shortId(id)}: ${exception.localizedMessage}")
+                }
+        }
         GlassCard(Modifier.fillMaxWidth(), accent = GlassColors.Green, cornerRadius = 22.dp) {
             Text(
                 "Recent commands",
@@ -2314,6 +2340,10 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkMuted,
             )
+            CancelAllUnfinished(unfinished.size) {
+                AppLog.info("Console", "Cancelling ${unfinished.size} unfinished command(s)")
+                unfinished.forEach(::cancelCommand)
+            }
             if (recentCommands.isEmpty()) {
                 Text("No commands yet.", style = MaterialTheme.typography.bodySmall, color = palette.inkFaint)
             }
@@ -2372,6 +2402,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                                         Text(value, color = palette.ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
                                     }
                                 }
+                                CancelCommand(command, ::cancelCommand)
                             }
                         }
                     }
@@ -3659,6 +3690,7 @@ private fun connectionColor(connected: Boolean?): Color = when (connected) {
 private fun statusColor(status: String?): Color = when (status) {
     "SUCCESS" -> GlassColors.Green
     "FAILED" -> GlassColors.Red
+    RecentCommands.CANCELLED -> GlassColors.Neutral
     else -> GlassColors.Amber
 }
 

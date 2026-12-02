@@ -125,6 +125,12 @@ def command_rules():
         " || (%s === 'PROCESSING' && %s === 'FAILED' && newData.child('errorCode').exists()))"
         % (s_old, s_new, s_old, s_new, s_old, s_new, results % ((d,) * len(pairs)), s_old, s_new)
     )
+    # The phone may cancel a command that hasn't finished (Recent commands): only its status
+    # changes, to CANCELLED, and a claim's processingAt goes. The agent then can't advance it.
+    cancel = (
+        USER_DEV + " && data.exists() && newData.exists() && " + unchanged +
+        " && (%s === 'PENDING' || %s === 'PROCESSING') && %s === 'CANCELLED'" % (s_old, s_old, s_new)
+    )
     # The phone may clear its own history; the agent prunes what is finished.
     remove = ("!newData.exists() && data.exists() && (" + USER_DEV + " || (" + AGENT +
               " && (%s === 'SUCCESS' || %s === 'FAILED')))" % (s_old, s_old))
@@ -164,7 +170,9 @@ def command_rules():
         " && !newData.child('result').exists() && !newData.child('errorCode').exists())"
         " || (%s === 'SUCCESS' && !newData.child('processingAt').exists() && (%s) && !newData.child('errorCode').exists())"
         " || (%s === 'FAILED' && !newData.child('processingAt').exists() && newData.child('errorCode').exists()"
-        " && !newData.child('result').exists()))" % (s_new, s_new, s_new, results % ((a,) * len(pairs)), s_new)
+        " && !newData.child('result').exists())"
+        " || (%s === 'CANCELLED' && !newData.child('processingAt').exists() && !newData.child('result').exists()"
+        " && !newData.child('errorCode').exists()))" % (s_new, s_new, s_new, results % ((a,) * len(pairs)), s_new, s_new)
     )
     pa = "newData.parent().child('action').val()"
     error = (
@@ -188,7 +196,7 @@ def command_rules():
         ".read": AGENT,
         "$commandId": {
             ".read": EITHER,
-            ".write": "(" + create + ") || (" + advance + ") || (" + remove + ")",
+            ".write": "(" + create + ") || (" + advance + ") || (" + cancel + ") || (" + remove + ")",
             ".validate": shape,
             "action": enum(ACTIONS),
             "durationMinutes": whole("newData.val() >= 1 && newData.val() <= 1440"),
@@ -197,7 +205,7 @@ def command_rules():
             "state": enum(("UP", "DOWN", "ON", "OFF")),
             "language": enum(("tr", "en")),
             "text": text(1, 300),
-            "status": enum(("PENDING", "PROCESSING", "SUCCESS", "FAILED")),
+            "status": enum(("PENDING", "PROCESSING", "SUCCESS", "FAILED", "CANCELLED")),
             "processingAt": number("newData.val() >= now - 30000"),
             "result": enum(sorted({result for _, result in action_results()})),
             "errorCode": leaf(error),
