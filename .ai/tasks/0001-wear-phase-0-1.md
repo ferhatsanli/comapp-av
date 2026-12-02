@@ -1,5 +1,10 @@
 # 0001: Watch app, close Phase 0 and build Phase 1
-Status: NEW
+Status: BLOCKED
+Blocked: Step 0.1 sign-in already failed on the Watch7 (watch 1.0.1, 2026-12-02): tapping "Continue"
+  in the account picker crashes the system com.android.credentialmanager (Samsung
+  SecSignInWithProviderScreen.kt:75, ActivityNotFoundException: No Activity found to handle null),
+  the app task is killed, black screen. Planner decides: try GetSignInWithGoogleOption, build the
+  Data Layer fallback, or start Step 1.1 while sign-in stays open.
 Branch: wear-app
 Plan: plans/pending/wear-app.md, Step 0.1 (verify only) and Step 1.1
 Goal: the CEO signs in on the Watch7 and sees his computers, and the phone and watch share one

@@ -149,7 +149,7 @@ Verified when: the list on the watch matches the phone's list for the same scan.
 ## Progress
 | Phase | Status |
 | --- | --- |
-| 0 Sign-in probe | builds green (watch 1.0.1, versionCode 100002); installed on the Watch7 on 2026-12-02, the Google account picker opens; waiting for the user's sign-in and device list result |
+| 0 Sign-in probe | builds green (watch 1.0.1, versionCode 100002); installed on the Watch7 on 2026-12-02; sign-in FAILED: "Continue" in the account picker crashes Samsung's Credential Manager (ActivityNotFoundException, null PendingIntent); waiting for the Planner's decision |
 | 1 Shared code | not started |
 | 2 Main screen | not started |
 | 3 Network | not started |
