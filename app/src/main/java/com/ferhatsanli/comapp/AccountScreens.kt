@@ -231,6 +231,9 @@ internal fun SignedInScreen(user: FirebaseUser, auth: FirebaseAuth, database: Fi
         }
     }
 
+    // A watch asking to sign in with this phone's Google account.
+    WatchSignInHandover(user)
+
     if (menuOpen && list != null && device != null) {
         DeviceMenu(
             user = user,

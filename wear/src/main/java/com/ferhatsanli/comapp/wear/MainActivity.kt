@@ -1,39 +1,42 @@
 package com.ferhatsanli.comapp.wear
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.ClearCredentialStateRequest
-import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.GetCredentialException
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.Button
+import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.ferhatsanli.comapp.shared.WatchSignInProtocol
+import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.MessageClient
+import com.google.android.gms.wearable.Wearable
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
@@ -41,7 +44,8 @@ import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import java.util.UUID
 
 private const val TAG = "ComAppWear"
 
@@ -71,77 +75,121 @@ private fun WatchApp() {
     if (signedIn == null) SignInScreen(auth) else ComputersScreen(auth, signedIn)
 }
 
-/** Google sign-in through Credential Manager ("Sign in with Google"), the same account as on the phone. */
+/**
+ * Sign-in handed over from the phone through the Wearable Data Layer (the watch's own Credential
+ * Manager cannot sign in on the Galaxy Watch7). The phone answers with a Google ID token, and
+ * Firebase keeps the session on the watch from then on. The token is never logged or stored.
+ */
 @Composable
 private fun SignInScreen(auth: FirebaseAuth) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val failed = stringResource(R.string.signin_failed)
-    val noAccount = stringResource(R.string.signin_no_account)
-    val cannotOpen = stringResource(R.string.signin_cannot_open)
+    var state by remember { mutableStateOf<PhoneSignInState>(PhoneSignInState.Idle) }
 
-    fun signIn() {
-        busy = true
-        error = null
-        // The "Sign in with Google" flow, not GetGoogleIdOption: that one's account picker
-        // crashes Samsung's Credential Manager on the Watch7 when "Continue" is tapped.
-        val option = GetSignInWithGoogleOption.Builder(context.getString(R.string.default_web_client_id))
-            .build()
-        val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-        scope.launch {
-            try {
-                val credential = CredentialManager.create(context).getCredential(context, request).credential
-                if (credential is CustomCredential &&
-                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-                ) {
-                    val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
-                    auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
-                        .addOnCompleteListener { task ->
-                            busy = false
-                            if (task.isSuccessful) {
-                                Log.i(TAG, "Signed in with Google")
-                            } else {
-                                error = task.exception?.localizedMessage ?: failed
-                                Log.e(TAG, "Firebase sign-in failed: $error")
-                            }
-                        }
+    fun signInWith(idToken: String) {
+        auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null))
+            .addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    Log.i(TAG, "Signed in with the phone's Google account")
                 } else {
-                    busy = false
-                    error = noAccount
-                    Log.e(TAG, "Unexpected credential type: ${credential.type}")
+                    state = PhoneSignInState.Failed
+                    Log.e(TAG, "Firebase sign-in failed: ${task.exception?.javaClass?.simpleName}")
                 }
-            } catch (_: GetCredentialCancellationException) {
-                busy = false // the user closed the picker: nothing to report
-            } catch (failure: GetCredentialException) {
-                busy = false
-                error = "$cannotOpen (${failure.type}: ${failure.localizedMessage})"
-                Log.e(TAG, "Google sign-in could not start: ${failure.type}: ${failure.localizedMessage}")
             }
-        }
     }
+
+    DisposableEffect(Unit) {
+        val client = Wearable.getMessageClient(context)
+        val listener = MessageClient.OnMessageReceivedListener { event ->
+            val step = PhoneSignIn.received(state, event.path, event.sourceNodeId, event.data)
+            if (step.state != state) Log.i(TAG, "Phone sign-in: ${step.state}")
+            state = step.state
+            step.idToken?.let(::signInWith)
+        }
+        client.addListener(listener)
+        onDispose { client.removeListener(listener) }
+    }
+
+    // The 60 s wait for the phone's answer.
+    val waiting = state as? PhoneSignInState.Waiting
+    LaunchedEffect(waiting?.requestId) {
+        if (waiting == null) return@LaunchedEffect
+        val left = WatchSignInProtocol.TIMEOUT_MILLIS - (SystemClock.elapsedRealtime() - waiting.sentAtMillis)
+        delay(left.coerceAtLeast(0))
+        state = PhoneSignIn.tick(state, SystemClock.elapsedRealtime())
+        if (state == PhoneSignInState.NoAnswer) Log.w(TAG, "No answer from the phone")
+    }
+
+    fun start() {
+        state = PhoneSignInState.Sending
+        val requestId = UUID.randomUUID().toString()
+        Wearable.getCapabilityClient(context)
+            .getCapability(WatchSignInProtocol.PHONE_CAPABILITY, CapabilityClient.FILTER_REACHABLE)
+            .addOnSuccessListener { info ->
+                val nodes = info.nodes.map { it.id }.toSet()
+                // Waiting before sending, so even a very quick answer finds the request.
+                state = PhoneSignIn.sent(requestId, nodes, SystemClock.elapsedRealtime())
+                if (nodes.isEmpty()) {
+                    Log.w(TAG, "No phone with ComApp is connected")
+                    return@addOnSuccessListener
+                }
+                val messages = Wearable.getMessageClient(context)
+                val sends = nodes.map { node ->
+                    messages.sendMessage(node, WatchSignInProtocol.PATH_REQUEST, WatchSignInProtocol.requestPayload(requestId))
+                }
+                Tasks.whenAllComplete(sends).addOnCompleteListener {
+                    val current = state
+                    if (sends.none { it.isSuccessful } && current is PhoneSignInState.Waiting && current.requestId == requestId) {
+                        state = PhoneSignInState.NoPhone
+                        Log.w(TAG, "The sign-in request reached no phone")
+                    }
+                }
+            }
+            .addOnFailureListener { failure ->
+                state = PhoneSignInState.NoPhone
+                Log.e(TAG, "Could not look for the phone: ${failure.localizedMessage}")
+            }
+    }
+
+    val busy = PhoneSignIn.busy(state)
+    val message = when (state) {
+        PhoneSignInState.Sending, is PhoneSignInState.Waiting -> stringResource(R.string.signin_open_phone)
+        PhoneSignInState.SigningIn -> stringResource(R.string.signin_signing_in)
+        PhoneSignInState.NoPhone -> stringResource(R.string.signin_no_phone)
+        PhoneSignInState.NoAnswer -> stringResource(R.string.signin_no_answer)
+        PhoneSignInState.CancelledOnPhone -> stringResource(R.string.signin_cancelled)
+        PhoneSignInState.Failed -> stringResource(R.string.signin_failed)
+        PhoneSignInState.Idle -> null
+    }
+    val isError = state == PhoneSignInState.NoPhone || state == PhoneSignInState.NoAnswer ||
+        state == PhoneSignInState.Failed
 
     val listState = rememberTransformingLazyColumnState()
     ScreenScaffold(scrollState = listState) { contentPadding ->
         TransformingLazyColumn(state = listState, contentPadding = contentPadding) {
             item { ListHeader { Text("ComApp") } }
-            item {
-                Button(
-                    onClick = { if (!busy) signIn() },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.signin_google)) },
-                )
+            if (busy) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(Modifier.size(32.dp))
+                    }
+                }
+            } else {
+                item {
+                    Button(
+                        onClick = { start() },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.signin_with_phone)) },
+                    )
+                }
             }
-            error?.let { message ->
+            message?.let { text ->
                 item {
                     Text(
-                        message,
+                        text,
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = if (isError) MaterialTheme.colorScheme.error else Color.Unspecified,
                     )
                 }
             }
@@ -152,8 +200,6 @@ private fun SignInScreen(auth: FirebaseAuth) {
 /** Phase 0 probe: the computers paired on the phone, read-only, plus sign out. */
 @Composable
 private fun ComputersScreen(auth: FirebaseAuth, user: FirebaseUser) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var computers by remember { mutableStateOf<List<Computer>?>(null) }
     var failed by remember { mutableStateOf(false) }
 
@@ -192,12 +238,7 @@ private fun ComputersScreen(auth: FirebaseAuth, user: FirebaseUser) {
             }
             item {
                 Button(
-                    onClick = {
-                        auth.signOut()
-                        scope.launch {
-                            runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
-                        }
-                    },
+                    onClick = { auth.signOut() },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     label = { Text(stringResource(R.string.account_sign_out)) },
                 )

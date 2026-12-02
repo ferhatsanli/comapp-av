@@ -150,8 +150,8 @@ Verified when: the list on the watch matches the phone's list for the same scan.
 ## Progress
 | Phase | Status |
 | --- | --- |
-| 0 Sign-in probe | 1.0.1: `GetGoogleIdOption` crashed Samsung's Credential Manager on the Watch7 (2026-12-02). Task 0002 round 1: watch 1.0.2 (versionCode 100003) uses `GetSignInWithGoogleOption`; builds green, waiting for the device test |
-| 1 Shared code | done in task 0002 round 1 (phone 2.17.1): `:shared` with `PingProtocol` (phone texts moved to `PingTexts`), `ServerStatusRules`, `CommandSender.sendCommand(...)`; unit tests green; phone Ping/Sleep to be checked on the S25 |
+| 0 Sign-in probe | 1.0.1: `GetGoogleIdOption` crashed Samsung's Credential Manager on the Watch7. 1.0.2: `GetSignInWithGoogleOption` gave TYPE_NO_CREDENTIAL (task 0002 tester round 1). Task 0002 round 2: watch 1.0.3 (100004) signs in through the phone (approach B, Wearable Data Layer, `WatchSignInProtocol`); phone 2.18.0 confirms and sends a fresh Google ID token; builds green, waiting for the device test |
+| 1 Shared code | done in task 0002 (phone 2.17.1, then 2.18.0): `:shared` with `PingProtocol` (phone texts moved to `PingTexts`), `ServerStatusRules`, `CommandSender.sendCommand(...)`, `WatchSignInProtocol`; unit tests green; phone Ping/Sleep to be checked on the S25 |
 | 2 Main screen | not started |
 | 3 Network | not started |
 | 4 Settings | not started |

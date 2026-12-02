@@ -340,6 +340,10 @@
     <string name="settings_app_version">App %1$s</string>
     <string name="settings_server_version">Server on %1$s: %2$s</string>
     <string name="settings_server_version_unknown">version not reported</string>
+    <string name="watch_signin_title">Sign in on your watch</string>
+    <string name="watch_signin_text">Sign in on your watch with %1$s?</string>
+    <string name="watch_signin_confirm">Sign in</string>
+    <string name="watch_signin_failed">Could not get your Google sign-in for the watch. Please try again.</string>
     <plurals name="apps_search">
         <item quantity="one">Search %1$d app</item>
         <item quantity="other">Search %1$d apps</item>

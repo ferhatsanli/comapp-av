@@ -16,8 +16,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // The watch counts from 100001 so its codes never collide with the phone app's.
-        versionCode = 100003
-        versionName = "1.0.2"
+        versionCode = 100004
+        versionName = "1.0.3"
     }
 
     buildTypes {
@@ -54,9 +54,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.database)
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services)
-    implementation(libs.googleid)
+    implementation(libs.play.services.wearable)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
