@@ -312,6 +312,10 @@
     <string name="settings_app_version">Uygulama %1$s</string>
     <string name="settings_server_version">%1$s üzerindeki sunucu: %2$s</string>
     <string name="settings_server_version_unknown">sürüm bildirilmedi</string>
+    <string name="watch_signin_title">Saatte giriş</string>
+    <string name="watch_signin_text">Saatte %1$s hesabıyla giriş yapılsın mı?</string>
+    <string name="watch_signin_confirm">Giriş yap</string>
+    <string name="watch_signin_failed">Saat için Google girişi alınamadı. Lütfen tekrar deneyiniz.</string>
     <plurals name="apps_search">
         <item quantity="other">%1$d uygulamada ara</item>
     </plurals>

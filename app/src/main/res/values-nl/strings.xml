@@ -312,6 +312,10 @@
     <string name="settings_app_version">App %1$s</string>
     <string name="settings_server_version">Server op %1$s: %2$s</string>
     <string name="settings_server_version_unknown">versie niet gemeld</string>
+    <string name="watch_signin_title">Inloggen op je horloge</string>
+    <string name="watch_signin_text">Inloggen op je horloge met %1$s?</string>
+    <string name="watch_signin_confirm">Inloggen</string>
+    <string name="watch_signin_failed">Kan je Google-aanmelding voor het horloge niet ophalen. Probeer het opnieuw.</string>
     <plurals name="apps_search">
         <item quantity="one">Zoek in %1$d app</item>
         <item quantity="other">Zoek in %1$d apps</item>

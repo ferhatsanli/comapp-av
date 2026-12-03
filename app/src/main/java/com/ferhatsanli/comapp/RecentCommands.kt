@@ -1,5 +1,7 @@
 package com.ferhatsanli.comapp
 
+import com.ferhatsanli.comapp.shared.PingProtocol
+
 // Plain Kotlin with no Android dependency on purpose, so it can be unit-tested on the JVM.
 
 /** One of the phone's latest commands, as read back from /commands. */
