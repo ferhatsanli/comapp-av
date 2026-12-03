@@ -5,7 +5,7 @@
       "Bash(python3 tools/build_strings.py:*)",
       "Bash(python3 tools/build_rules.py:*)",
       "Bash(npm run test:firebase-rules:*)",
-      "Bash(tools/ask.sh:*)",
+      "Bash(~/.claude/agent-team/bin/ask.sh:*)",
       "Bash(adb:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
@@ -23,8 +23,7 @@
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
       "Bash(git reset --hard:*)",
-      "Edit(.idea/**)",
-      "Write(.idea/**)"
+      "Edit(.idea/**)"
     ]
   }
 }
