@@ -875,7 +875,7 @@ try {
     await assertFails(set(command(androidDb, "adb-no-port"), cmd({ connectPort: null })));
     await assertFails(set(command(androidDb, "adb-port-only"), cmd({ pairPort: 37099 })));
     await assertFails(set(command(androidDb, "adb-code-only"), cmd({ pairCode: "123456" })));
-    for (const [id, over] of [["adb-bad-ip", { host: "192.168.1.256" }], ["adb-name", { host: "phone.local" }],
+    for (const [id, over] of [["adb-bad-ip", { host: "192.168.1.256" }], ["adb-name", { host: "phone_local" }],
         ["adb-port-0", { connectPort: 0 }], ["adb-port-big", { connectPort: 65536 }], ["adb-port-frac", { connectPort: 5.5 }],
         ["adb-code-5", { pairPort: 1, pairCode: "12345" }], ["adb-code-alpha", { pairPort: 1, pairCode: "12a456" }],
         ["adb-code-num", { pairPort: 1, pairCode: 123456 }], ["adb-text", { text: "x" }]]) {
