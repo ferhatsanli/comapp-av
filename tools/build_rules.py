@@ -215,8 +215,14 @@ def command_rules():
             # A bundle ID from /apps/latest (the agent opens only apps on its own list).
             "app": leaf("newData.isString() && newData.val().matches(/^[A-Za-z0-9._-]{1,200}$/)"),
             # ADB_CONNECT: the phone's IPv4 address, the ports from its Wireless debugging screen.
-            "host": leaf("newData.isString() && newData.val().matches(/^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"
-                         "([.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$/)"),
+            # An IPv4 address, or a host name with a letter in it (Tailscale MagicDNS: "s25" or
+            # "s25.tailnet-1234.ts.net"); labels never start or end with "-".
+            "host": leaf("newData.isString() && newData.val().length <= 253 && ("
+                         "newData.val().matches(/^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"
+                         "([.](25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$/)"
+                         " || (newData.val().matches(/^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                         "([.][A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/)"
+                         " && newData.val().matches(/[A-Za-z]/)))"),
             "connectPort": whole("newData.val() >= 1 && newData.val() <= 65535"),
             "pairPort": whole("newData.val() >= 1 && newData.val() <= 65535"),
             "pairCode": leaf("newData.isString() && newData.val().matches(/^[0-9]{6}$/)"),

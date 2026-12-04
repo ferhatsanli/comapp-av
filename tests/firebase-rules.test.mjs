@@ -882,6 +882,14 @@ try {
       await assertFails(set(command(androidDb, id), cmd(over)));
     }
     await assertSucceeds(set(command(androidDb, "adb-tailscale"), cmd({ host: "100.101.102.103", connectPort: 65535 })));
+    // Tailscale MagicDNS names too, but nothing adb could take for an option, and no bad IPs.
+    await assertSucceeds(set(command(androidDb, "adb-magic"), cmd({ host: "s25.tailnet-1234.ts.net" })));
+    await assertSucceeds(set(command(androidDb, "adb-short"), cmd({ host: "s25" })));
+    for (const [id, host] of [["adb-dash", "-H"], ["adb-end", "s25-"], ["adb-dots", "s25..ts.net"],
+        ["adb-semi", "s25;id"], ["adb-space", "s25 x"], ["adb-3", "1.2.3"], ["adb-5", "1.2.3.4.5"],
+        ["adb-long", "a".repeat(64)], ["adb-huge", Array(5).fill("a".repeat(60)).join(".")]]) {
+      await assertFails(set(command(androidDb, id), cmd({ host })));
+    }
     // Other actions can't carry the adb fields.
     await assertFails(set(command(androidDb, "ping-host"), { action: "PING", status: "PENDING", host: "192.168.1.23" }));
     await assertFails(set(command(androidDb, "ping-code"), { action: "PING", status: "PENDING", pairPort: 1, pairCode: "123456" }));

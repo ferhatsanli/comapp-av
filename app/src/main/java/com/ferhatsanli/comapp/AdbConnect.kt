@@ -21,6 +21,17 @@ internal object AdbConnect {
 
     fun validIpv4(text: String): Boolean = IPV4.matches(text)
 
+    // A Tailscale MagicDNS name ("s25" or "s25.tailnet-1234.ts.net"). Same rule as the Rules
+    // and the agent: dot-separated labels, never starting or ending with "-", with a letter in
+    // it, so a mistyped address like 192.168.1.256 isn't taken for a name.
+    private val LABEL = "[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    private val HOSTNAME = Regex("^$LABEL(\\.$LABEL)*$")
+    const val HOST_MAX = 253
+
+    /** An address the server can connect to: IPv4, or a host name such as a MagicDNS name. */
+    fun validHost(text: String): Boolean =
+        text.length <= HOST_MAX && (validIpv4(text) || (HOSTNAME.matches(text) && text.any { it.isLetter() }))
+
     /** A port typed into a field: digits only, 1 to 65535, no leading zero. */
     fun port(text: String): Int? {
         if (text.isEmpty() || text.length > PORT_LENGTH || text.startsWith("0") || !text.all { it in '0'..'9' }) return null
@@ -32,8 +43,9 @@ internal object AdbConnect {
     /** What a port or code field keeps of what was typed or pasted: its digits, up to its length. */
     fun digits(text: String, max: Int): String = text.filter { it in '0'..'9' }.take(max)
 
-    /** What an IP field keeps: digits and dots, up to 15 characters. */
-    fun ipText(text: String): String = text.filter { it in '0'..'9' || it == '.' }.take(15)
+    /** What the Custom IP field keeps: letters, digits, dots and hyphens (no spaces), up to 253. */
+    fun ipText(text: String): String =
+        text.filter { it in '0'..'9' || it in 'a'..'z' || it in 'A'..'Z' || it == '.' || it == '-' }.take(HOST_MAX)
 
     /** The phone's own Wi-Fi address among a network's addresses: the first usable IPv4 one. */
     fun pickIpv4(addresses: List<String>): String? =
@@ -45,21 +57,21 @@ internal object AdbConnect {
     fun blocked(capabilities: Map<String, Boolean>, customIp: Boolean, typedIp: String, wifiIp: String?): Blocked? = when {
         capabilities[CAPABILITY] == null -> Blocked.OLD_AGENT
         capabilities[CAPABILITY] == false -> Blocked.NO_ADB
-        customIp && !validIpv4(typedIp) -> Blocked.BAD_IP
+        customIp && !validHost(typedIp) -> Blocked.BAD_IP
         !customIp && wifiIp == null -> Blocked.NO_WIFI
         else -> null
     }
 
     /** The address the server connects to. */
     fun host(customIp: Boolean, typedIp: String, wifiIp: String?): String? =
-        if (customIp) typedIp.takeIf(::validIpv4) else wifiIp
+        if (customIp) typedIp.takeIf(::validHost) else wifiIp
 
     /**
      * The command, or null while the fields don't make one: the connect port is required, and
      * the pairing port and code are both empty (connect only) or both valid.
      */
     fun command(host: String?, connectPort: String, pairPort: String, pairCode: String): Map<String, Any>? {
-        if (host == null || !validIpv4(host)) return null
+        if (host == null || !validHost(host)) return null
         val connect = port(connectPort) ?: return null
         val command = mutableMapOf<String, Any>("action" to ACTION, "status" to "PENDING", "host" to host, "connectPort" to connect)
         if (pairPort.isEmpty() && pairCode.isEmpty()) return command

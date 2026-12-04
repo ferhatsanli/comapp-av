@@ -17,6 +17,20 @@ class AdbConnectTest {
     }
 
     @Test
+    fun magicDnsNames() {
+        for (name in listOf("s25", "s25.tailnet-1234.ts.net", "my-phone.ts.net", "100.101.102.103")) {
+            assertTrue(name, AdbConnect.validHost(name))
+        }
+        for (bad in listOf("-H", "s25-", "s25..ts.net", "s25.", "1.2.3", "192.168.1.256", "1.2.3.4.5", "a".repeat(64), "")) {
+            assertFalse(bad, AdbConnect.validHost(bad))
+        }
+        assertEquals("s25.tailnet-1234.ts.net", AdbConnect.ipText(" s25.tailnet-1234.ts.net;\n"))
+        val has = mapOf("adb" to true)
+        assertNull(AdbConnect.blocked(has, true, "s25.tailnet-1234.ts.net", null))
+        assertEquals("s25", AdbConnect.command(AdbConnect.host(true, "s25", null), "41235", "", "")?.get("host"))
+    }
+
+    @Test
     fun ports_and_codes() {
         assertEquals(1, AdbConnect.port("1"))
         assertEquals(65535, AdbConnect.port("65535"))
