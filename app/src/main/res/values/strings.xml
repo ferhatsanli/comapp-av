@@ -42,7 +42,6 @@
     <string name="computers_remove_this">Remove this computer</string>
     <string name="adb_title" translatable="false">ADB wireless</string>
     <string name="adb_desc" translatable="false">The server computer runs adb pair (first time only) and adb connect to this phone.</string>
-    <string name="adb_hint" translatable="false">On this phone: Developer options › Wireless debugging. The pairing port and code are under Pair device with pairing code.</string>
     <string name="adb_this_phone" translatable="false">This phone: %1$s</string>
     <string name="adb_custom_ip" translatable="false">Custom IP</string>
     <string name="adb_custom_ip_sub" translatable="false">Type the address yourself: the phone\'s Tailscale IP or MagicDNS name</string>
@@ -50,7 +49,13 @@
     <string name="adb_pair_port" translatable="false">Pair port</string>
     <string name="adb_pair_code" translatable="false">Pair code</string>
     <string name="adb_connect_port" translatable="false">Connect port</string>
-    <string name="adb_pair_note" translatable="false">Leave both pair fields empty when this phone is already paired.</string>
+    <string name="adb_pair_hint" translatable="false">Step 1, pairing: on this phone open Developer options › Wireless debugging › Pair device with pairing code, and type the port and code shown there.</string>
+    <string name="adb_pair_note" translatable="false">Pairing is needed only once per phone and server. Already paired? Go on with the arrow.</string>
+    <string name="adb_pair" translatable="false">Pair</string>
+    <string name="adb_to_connect" translatable="false">Next: Connect</string>
+    <string name="adb_to_pair" translatable="false">Back: Pair</string>
+    <string name="adb_paired" translatable="false">Paired. Now type the connect port from the Wireless debugging screen.</string>
+    <string name="adb_connect_hint" translatable="false">Step 2, connecting: type the port shown under IP address &amp; Port on the Wireless debugging screen.</string>
     <string name="adb_connect" translatable="false">Connect</string>
     <string name="adb_no_adb" translatable="false">adb isn\'t installed on %1$s. Install Android SDK Platform Tools there (Linux: sudo dnf install android-tools).</string>
     <string name="adb_old_agent" translatable="false">%1$s runs an older server app. Update it (Commands › Update server system › Update server app), then try again.</string>

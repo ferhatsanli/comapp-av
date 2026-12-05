@@ -919,6 +919,31 @@ try {
     await assertFails(update(command(piDb, "ping-adb"), { status: "SUCCESS", result: "PONG", processingAt: null, detail: "x" }));
   });
 
+  await check("ADB pair: ADB_PAIR needs host, pairPort and pairCode, never connectPort; its result and errors", async () => {
+    const pair = (over) => ({ action: "ADB_PAIR", status: "PENDING", host: "s25.tailnet-1234.ts.net", pairPort: 37099,
+      pairCode: "123456", ...over });
+    await assertSucceeds(set(command(androidDb, "pair-ok"), pair()));
+    for (const [id, over] of [["pair-connect", { connectPort: 5555 }], ["pair-no-code", { pairCode: null }],
+        ["pair-no-port", { pairPort: null }], ["pair-no-host", { host: null }], ["pair-bad-host", { host: "-H" }],
+        ["pair-code-5", { pairCode: "12345" }], ["pair-text", { text: "x" }]]) {
+      await assertFails(set(command(androidDb, id), pair(over)));
+    }
+    await assertSucceeds(update(command(piDb, "pair-ok"), { status: "PROCESSING", processingAt: Date.now() }));
+    await assertFails(update(command(piDb, "pair-ok"), { status: "SUCCESS", result: "ADB_CONNECTED", processingAt: null }));
+    await assertSucceeds(update(command(piDb, "pair-ok"), { status: "SUCCESS", result: "ADB_PAIRED", processingAt: null,
+      detail: "Successfully paired to s25.tailnet-1234.ts.net:37099" }));
+    for (const [id, code, allowed] of [["pair-e1", "ADB_PAIR_FAILED", true], ["pair-e2", "NOT_SUPPORTED", true],
+        ["pair-e3", "NOT_PERMITTED", true], ["pair-e4", "BAD_INPUT", true], ["pair-e5", "ADB_CONNECT_FAILED", false]]) {
+      await assertSucceeds(set(command(androidDb, id), pair()));
+      await assertSucceeds(update(command(piDb, id), { status: "PROCESSING", processingAt: Date.now() }));
+      const write = update(command(piDb, id), { status: "FAILED", errorCode: code, processingAt: null, detail: "x" });
+      await (allowed ? assertSucceeds(write) : assertFails(write));
+    }
+    // ADB_CONNECT without pairing still works; other actions still can't carry host.
+    await assertSucceeds(set(command(androidDb, "conn-only"), { action: "ADB_CONNECT", status: "PENDING", host: "s25", connectPort: 41235 }));
+    await assertFails(set(command(androidDb, "restart-host"), { action: "ADB_RESTART", status: "PENDING", host: "s25" }));
+  });
+
   await check("ADB restart: ADB_RESTART takes no fields; its result, errors and adb's detail", async () => {
     const claim = async (id) => {
       await assertSucceeds(set(command(androidDb, id), { action: "ADB_RESTART", status: "PENDING" }));

@@ -80,4 +80,16 @@ class AdbConnectTest {
         assertEquals("100.64.0.1", AdbConnect.host(true, "100.64.0.1", "192.168.1.23"))
         assertEquals("192.168.1.23", AdbConnect.host(false, "100.64.0.1", "192.168.1.23"))
     }
+
+    @Test
+    fun pairCommandNeedsPortAndCode() {
+        assertEquals(
+            mapOf("action" to "ADB_PAIR", "status" to "PENDING", "host" to "s25", "pairPort" to 37099, "pairCode" to "123456"),
+            AdbConnect.pairCommand("s25", "37099", "123456"),
+        )
+        assertNull(AdbConnect.pairCommand("s25", "", "123456"))
+        assertNull(AdbConnect.pairCommand("s25", "37099", "12345"))
+        assertNull(AdbConnect.pairCommand(null, "37099", "123456"))
+        assertNull(AdbConnect.pairCommand("-H", "37099", "123456"))
+    }
 }

@@ -10,6 +10,8 @@ package com.ferhatsanli.comapp
 internal object AdbConnect {
     const val ACTION = "ADB_CONNECT"
     const val RESULT = "ADB_CONNECTED"
+    const val PAIR_ACTION = "ADB_PAIR"
+    const val PAIR_RESULT = "ADB_PAIRED"
     const val RESTART_ACTION = "ADB_RESTART"
     const val RESTART_RESULT = "ADB_RESTARTED"
     const val CAPABILITY = "adb"
@@ -81,6 +83,20 @@ internal object AdbConnect {
         command["pairCode"] = pairCode
         return command
     }
+
+    /**
+     * The card's first step, pairing alone: host, pairPort and pairCode, all required. Null while
+     * the fields don't make one.
+     */
+    fun pairCommand(host: String?, pairPort: String, pairCode: String): Map<String, Any>? {
+        if (host == null || !validHost(host)) return null
+        val pair = port(pairPort) ?: return null
+        if (!validCode(pairCode)) return null
+        return mapOf("action" to PAIR_ACTION, "status" to "PENDING", "host" to host, "pairPort" to pair, "pairCode" to pairCode)
+    }
+
+    /** The card's two steps; only its buttons move between them, never a swipe. */
+    enum class Step { PAIR, CONNECT }
 
     /** adb kill-server, then adb start-server on the server; the Rules allow no other field. */
     fun restartCommand(): Map<String, Any> = mapOf("action" to RESTART_ACTION, "status" to "PENDING")

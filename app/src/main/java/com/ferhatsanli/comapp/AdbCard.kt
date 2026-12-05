@@ -6,6 +6,24 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -59,6 +77,9 @@ internal fun AdbCard(
     onConnect: (Map<String, Any>) -> Unit,
     restartWorking: Boolean = false,
     onRestart: () -> Unit = {},
+    pairLoading: Boolean = false,
+    pairWorking: Boolean = false,
+    onPair: (Map<String, Any>) -> Unit = {},
 ) {
     val palette = LocalGlassPalette.current
     var customIp by rememberSaveable { mutableStateOf(false) }
@@ -68,8 +89,15 @@ internal fun AdbCard(
     var connectPort by rememberSaveable { mutableStateOf("") }
 
     val blocked = AdbConnect.blocked(capabilities, customIp, typedIp, wifiIp)
-    val command = AdbConnect.command(AdbConnect.host(customIp, typedIp, wifiIp), connectPort, pairPort, pairCode)
+    val host = AdbConnect.host(customIp, typedIp, wifiIp)
+    val pairCommand = AdbConnect.pairCommand(host, pairPort, pairCode)
+    val connectCommand = AdbConnect.command(host, connectPort, "", "")
     val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
+    var step by rememberSaveable { mutableStateOf(AdbConnect.Step.PAIR) }
+    // A successful pairing moves the card on to Connect by itself.
+    LaunchedEffect(outcome) {
+        if (outcome?.action == AdbConnect.PAIR_ACTION && outcome.success) step = AdbConnect.Step.CONNECT
+    }
 
     GlassCommandCard(
         title = stringResource(R.string.adb_title),
@@ -101,7 +129,7 @@ internal fun AdbCard(
             }
         },
     ) {
-        Text(stringResource(R.string.adb_hint), style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+        // The address, shared by both steps: outside the two pages.
         if (!customIp && wifiIp != null) {
             Text(
                 stringResource(R.string.adb_this_phone, wifiIp),
@@ -126,42 +154,6 @@ internal fun AdbCard(
                 modifier = Modifier.fillMaxWidth().testTag("adb_ip"),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassTextField(
-                value = pairPort,
-                onValueChange = { pairPort = AdbConnect.digits(it, AdbConnect.PORT_LENGTH) },
-                label = stringResource(R.string.adb_pair_port),
-                keyboardOptions = numbers,
-                clearable = false,
-                modifier = Modifier.weight(1f).testTag("adb_pair_port"),
-            )
-            GlassTextField(
-                value = pairCode,
-                onValueChange = { pairCode = AdbConnect.digits(it, AdbConnect.CODE_LENGTH) },
-                label = stringResource(R.string.adb_pair_code),
-                keyboardOptions = numbers,
-                clearable = false,
-                modifier = Modifier.weight(1f).testTag("adb_pair_code"),
-            )
-        }
-        Text(stringResource(R.string.adb_pair_note), style = MaterialTheme.typography.labelSmall, color = palette.inkFaint)
-        GlassTextField(
-            value = connectPort,
-            onValueChange = { connectPort = AdbConnect.digits(it, AdbConnect.PORT_LENGTH) },
-            label = stringResource(R.string.adb_connect_port),
-            keyboardOptions = numbers,
-            clearable = false,
-            modifier = Modifier.fillMaxWidth().testTag("adb_connect_port"),
-        )
-        GlassButton(
-            text = stringResource(R.string.adb_connect),
-            accent = GlassColors.Green,
-            enabled = canSend && blocked == null && command != null,
-            loading = loading,
-            working = working,
-            onClick = { command?.let(onConnect) },
-            modifier = Modifier.testTag("adb_connect"),
-        )
         blocked?.let {
             Text(
                 when (it) {
@@ -175,12 +167,94 @@ internal fun AdbCard(
                 modifier = Modifier.testTag("adb_blocked"),
             )
         }
+
+        // The two steps. No swipe: the pages change only through their buttons, so a swipe on
+        // the card still moves between the categories.
+        AdbStepDots(step)
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = {
+                val forward = targetState == AdbConnect.Step.CONNECT
+                (slideInHorizontally { width -> if (forward) width else -width } + fadeIn()) togetherWith
+                    (slideOutHorizontally { width -> if (forward) -width else width } + fadeOut())
+            },
+            label = "adbStep",
+        ) { shown ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (shown) {
+                    AdbConnect.Step.PAIR -> {
+                        Text(stringResource(R.string.adb_pair_hint), style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlassTextField(
+                                value = pairPort,
+                                onValueChange = { pairPort = AdbConnect.digits(it, AdbConnect.PORT_LENGTH) },
+                                label = stringResource(R.string.adb_pair_port),
+                                keyboardOptions = numbers,
+                                clearable = false,
+                                modifier = Modifier.weight(1f).testTag("adb_pair_port"),
+                            )
+                            GlassTextField(
+                                value = pairCode,
+                                onValueChange = { pairCode = AdbConnect.digits(it, AdbConnect.CODE_LENGTH) },
+                                label = stringResource(R.string.adb_pair_code),
+                                keyboardOptions = numbers,
+                                clearable = false,
+                                modifier = Modifier.weight(1f).testTag("adb_pair_code"),
+                            )
+                        }
+                        Text(stringResource(R.string.adb_pair_note), style = MaterialTheme.typography.labelSmall, color = palette.inkFaint)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            GlassButton(
+                                text = stringResource(R.string.adb_pair),
+                                accent = GlassColors.Green,
+                                enabled = canSend && blocked == null && pairCommand != null,
+                                loading = pairLoading,
+                                working = pairWorking,
+                                onClick = { pairCommand?.let(onPair) },
+                                modifier = Modifier.weight(1f).testTag("adb_pair"),
+                            )
+                            AdbStepArrow(forward = true, description = stringResource(R.string.adb_to_connect)) {
+                                step = AdbConnect.Step.CONNECT
+                            }
+                        }
+                    }
+                    AdbConnect.Step.CONNECT -> {
+                        Text(stringResource(R.string.adb_connect_hint), style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+                        GlassTextField(
+                            value = connectPort,
+                            onValueChange = { connectPort = AdbConnect.digits(it, AdbConnect.PORT_LENGTH) },
+                            label = stringResource(R.string.adb_connect_port),
+                            keyboardOptions = numbers,
+                            clearable = false,
+                            modifier = Modifier.fillMaxWidth().testTag("adb_connect_port"),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AdbStepArrow(forward = false, description = stringResource(R.string.adb_to_pair)) {
+                                step = AdbConnect.Step.PAIR
+                            }
+                            GlassButton(
+                                text = stringResource(R.string.adb_connect),
+                                accent = GlassColors.Green,
+                                enabled = canSend && blocked == null && connectCommand != null,
+                                loading = loading,
+                                working = working,
+                                onClick = { connectCommand?.let(onConnect) },
+                                modifier = Modifier.weight(1f).testTag("adb_connect"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         outcome?.let {
             val restart = it.action == AdbConnect.RESTART_ACTION
+            val pair = it.action == AdbConnect.PAIR_ACTION
             Text(
                 when {
                     restart && it.success -> stringResource(R.string.adb_restarted)
                     restart && it.errorCode == "ADB_RESTART_FAILED" -> stringResource(R.string.adb_restart_failed)
+                    pair && it.success -> stringResource(R.string.adb_paired)
                     it.success -> stringResource(R.string.adb_connected)
                     it.errorCode == "ADB_PAIR_FAILED" -> stringResource(R.string.adb_pair_failed)
                     it.errorCode == "ADB_CONNECT_FAILED" -> stringResource(R.string.adb_connect_failed)
@@ -202,6 +276,53 @@ internal fun AdbCard(
                     modifier = Modifier.testTag("adb_detail"),
                 )
             }
+        }
+    }
+}
+
+/** Two small dots under the address: which of the two steps is shown. */
+@Composable
+private fun AdbStepDots(step: AdbConnect.Step) {
+    val palette = LocalGlassPalette.current
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).testTag("adb_step_${step.name.lowercase()}"),
+    ) {
+        AdbConnect.Step.entries.forEach { each ->
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(if (each == step) GlassColors.Green else palette.inkFaint),
+            )
+        }
+    }
+}
+
+/** The small square arrow button between the steps: ">" to Connect, "<" back to Pair. */
+@Composable
+private fun AdbStepArrow(forward: Boolean, description: String, onClick: () -> Unit) {
+    val tint = LocalGlassPalette.current.ink
+    GlassContentButton(
+        description = description,
+        onClick = onClick,
+        modifier = Modifier.testTag(if (forward) "adb_next" else "adb_back"),
+    ) {
+        Canvas(Modifier.size(16.dp)) {
+            val w = size.width
+            val h = size.height
+            val tipX = if (forward) w * 0.70f else w * 0.30f
+            val tailX = if (forward) w * 0.32f else w * 0.68f
+            val stroke = Stroke(width = w * 0.14f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            drawPath(
+                Path().apply {
+                    moveTo(tailX, h * 0.18f)
+                    lineTo(tipX, h * 0.5f)
+                    lineTo(tailX, h * 0.82f)
+                },
+                tint,
+                style = stroke,
+            )
         }
     }
 }
