@@ -774,6 +774,27 @@ fun DrawScope.drawConsoleIcon(tint: Color) {
     drawCircle(tint, radius = w * 0.05f, center = Offset(w * 0.86f, h * 0.74f))
 }
 
+/** The Settings tab's icon: a gear, a ring with eight short teeth, in the line style of the others. */
+fun DrawScope.drawSettingsIcon(tint: Color) {
+    val w = size.width
+    val c = Offset(w / 2f, size.height / 2f)
+    val stroke = 1.4.dp.toPx()
+    drawCircle(tint, radius = w * 0.24f, center = c, style = Stroke(width = stroke))
+    drawCircle(tint, radius = w * 0.08f, center = c, style = Stroke(width = stroke))
+    for (tooth in 0 until 8) {
+        val angle = Math.toRadians(tooth * 45.0)
+        val dx = kotlin.math.cos(angle).toFloat()
+        val dy = kotlin.math.sin(angle).toFloat()
+        drawLine(
+            color = tint,
+            start = Offset(c.x + dx * w * 0.24f, c.y + dy * w * 0.24f),
+            end = Offset(c.x + dx * w * 0.36f, c.y + dy * w * 0.36f),
+            strokeWidth = stroke * 1.6f,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
 /**
  * A "folder" entry that opens something to its right - one level deeper, or a pane beside it:
  * accent dot, title, what's inside, and a chevron pointing that way.

@@ -30,6 +30,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -156,15 +157,15 @@ internal fun Modifier.swipeUpToOpen(sheet: SettingsSheetState): Modifier = compo
     )
 }
 
-/** The small pill at the top of the bottom bar that hints "swipe up for Settings". */
+/** The small pill at the top of the bottom bar that hints "swipe up" for the sheet under it. */
 @Composable
-internal fun SettingsHandle(onOpen: () -> Unit) {
-    val handleDescription = stringResource(R.string.settings_handle)
+internal fun SheetHandle(description: String, openLabel: String, onOpen: () -> Unit) {
+    val handleDescription = description
     Box(
         Modifier
             .fillMaxWidth()
             .height(14.dp)
-            .clickable(onClickLabel = stringResource(R.string.settings_open), onClick = onOpen)
+            .clickable(onClickLabel = openLabel, onClick = onOpen)
             .semantics { contentDescription = handleDescription },
         contentAlignment = Alignment.Center,
     ) {
@@ -194,11 +195,17 @@ internal class SettingsModel(
 )
 
 /**
- * Settings, sliding up from under the bottom bar over the whole screen. It is drawn where the
- * finger puts it, with the main screen dimmed a little above it; tapping that part closes it.
+ * A sheet sliding up from under the bottom bar over the whole screen (the Console, in Developer
+ * Mode). It is drawn where the finger puts it, with the main screen dimmed a little above it;
+ * tapping that part closes it.
  */
 @Composable
-internal fun SettingsSheet(state: SettingsSheetState, model: SettingsModel) {
+internal fun SlideUpSheet(
+    state: SettingsSheetState,
+    title: String,
+    closeDescription: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     BackHandler(enabled = state.targetOpen, onBack = state::close)
     val palette = LocalGlassPalette.current
     val scroll = rememberScrollState()
@@ -244,7 +251,7 @@ internal fun SettingsSheet(state: SettingsSheetState, model: SettingsModel) {
                 .fillMaxSize()
                 .graphicsLayer { alpha = state.progress }
                 .background(Color.Black.copy(alpha = 0.35f))
-                .clickable(interactionSource = null, indication = null, onClickLabel = stringResource(R.string.settings_close)) { state.close() },
+                .clickable(interactionSource = null, indication = null, onClickLabel = closeDescription) { state.close() },
         )
         Box(
             Modifier
@@ -275,12 +282,12 @@ internal fun SettingsSheet(state: SettingsSheetState, model: SettingsModel) {
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(R.string.settings_title),
+                            title,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f),
                         )
-                        GlassIconAction(Icons.Filled.Close, stringResource(R.string.settings_close), state::close)
+                        GlassIconAction(Icons.Filled.Close, closeDescription, state::close)
                     }
                 }
                 Column(
@@ -290,15 +297,22 @@ internal fun SettingsSheet(state: SettingsSheetState, model: SettingsModel) {
                         .verticalScroll(scroll)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    LanguageSettings(model)
-                    AppsSettings(model)
-                    DeviceNameSettings(model)
-                    DeveloperSettings(model)
-                    AboutSettings(model)
-                }
+                    content = content,
+                )
             }
         }
+    }
+}
+
+/** Everything Settings shows: the Settings tab draws it among the categories. */
+@Composable
+internal fun SettingsContent(model: SettingsModel, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LanguageSettings(model)
+        AppsSettings(model)
+        DeviceNameSettings(model)
+        DeveloperSettings(model)
+        AboutSettings(model)
     }
 }
 

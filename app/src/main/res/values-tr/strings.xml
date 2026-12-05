@@ -48,7 +48,6 @@
     <string name="cat_downloads">İndirmeler</string>
     <string name="cat_downloads_sub">Torrent\'ler · bağlantılar · hız sınırı</string>
     <string name="categories">Kategoriler</string>
-    <string name="pick_tool">Sağda açmak için bir araç seç.</string>
     <string name="err_no_command_id">Komut kimliği alınamadı.</string>
     <string name="err_send_failed">%1$s gönderilemedi. Bağlantıyı kontrol edip tekrar dene.</string>
     <string name="err_save_limit">Hız sınırı kaydedilemedi.</string>
@@ -289,9 +288,7 @@
     <string name="si_desktop_off">Masaüstü: Kapalı (metin modu)</string>
     <string name="si_note">Yalnızca CPU tarafı: RAM, SSD, Wi-Fi/Bluetooth ve ayrı bir GPU bu donanımda yazılımla ölçülemez.</string>
     <string name="settings_title">Ayarlar</string>
-    <string name="settings_open">Ayarları aç</string>
-    <string name="settings_handle">Ayarlar: yukarı kaydır veya dokun</string>
-    <string name="settings_close">Ayarları kapat</string>
+    <string name="cat_settings_sub">Dil · uygulamalar · cihaz adları · hakkında</string>
     <string name="settings_apps">Uygulamalar</string>
     <string name="settings_favorite_rows">Favori satırları</string>
     <string name="settings_row_less">Bir satır az</string>

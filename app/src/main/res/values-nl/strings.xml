@@ -48,7 +48,6 @@
     <string name="cat_downloads">Downloads</string>
     <string name="cat_downloads_sub">Torrents · links · snelheidslimiet</string>
     <string name="categories">Categorieën</string>
-    <string name="pick_tool">Kies een hulpmiddel om het rechts te openen.</string>
     <string name="err_no_command_id">Kan geen opdracht-ID toewijzen.</string>
     <string name="err_send_failed">Kan %1$s niet verzenden. Controleer de verbinding en probeer het opnieuw.</string>
     <string name="err_save_limit">Kan de snelheidslimiet niet opslaan.</string>
@@ -289,9 +288,7 @@
     <string name="si_desktop_off">Bureaublad: uit (tekstmodus)</string>
     <string name="si_note">Alleen de CPU-kant: RAM, SSD, wifi/bluetooth en een losse GPU zijn op deze hardware niet softwarematig te meten.</string>
     <string name="settings_title">Instellingen</string>
-    <string name="settings_open">Instellingen openen</string>
-    <string name="settings_handle">Instellingen: omhoog vegen of tikken</string>
-    <string name="settings_close">Instellingen sluiten</string>
+    <string name="cat_settings_sub">Taal · apps · apparaatnamen · over</string>
     <string name="settings_apps">Apps</string>
     <string name="settings_favorite_rows">Rijen favorieten</string>
     <string name="settings_row_less">Eén rij minder</string>

@@ -1,9 +1,11 @@
 package com.ferhatsanli.comapp
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -39,7 +41,7 @@ class SettingsSheetTest {
         var imported: Map<String, String>? = null
         rule.setContent {
             sheet = rememberSettingsSheetState(initiallyOpen = true)
-            SettingsSheet(
+            SettingsInSheet(
                 state = sheet,
                 model = SettingsModel(
                     favoriteRows = rows,
@@ -86,7 +88,7 @@ class SettingsSheetTest {
         lateinit var sheet: SettingsSheetState
         rule.setContent {
             sheet = rememberSettingsSheetState()
-            SettingsSheet(state = sheet, model = model())
+            SettingsInSheet(state = sheet, model = model())
         }
         rule.onNodeWithText("Settings").assertDoesNotExist()
         // A third of the way up and let go slowly: it falls back closed.
@@ -127,7 +129,7 @@ class SettingsSheetTest {
     fun languageChipsPickALanguage() {
         var picked: AppLanguage? = null
         rule.setContent {
-            SettingsSheet(
+            SettingsInSheet(
                 state = rememberSettingsSheetState(initiallyOpen = true),
                 model = SettingsModel(
                     favoriteRows = 2,
@@ -149,7 +151,7 @@ class SettingsSheetTest {
     @Test
     @Config(qualifiers = "tr")
     fun inTurkishTheSheetSpeaksTurkish() {
-        rule.setContent { SettingsSheet(state = rememberSettingsSheetState(initiallyOpen = true), model = model()) }
+        rule.setContent { SettingsInSheet(state = rememberSettingsSheetState(initiallyOpen = true), model = model()) }
         rule.onNodeWithText("Ayarlar").assertExists()
         rule.onNodeWithText("Dil").assertExists()
         rule.onNodeWithText("Telefon").assertExists()
@@ -158,8 +160,19 @@ class SettingsSheetTest {
     @Test
     @Config(qualifiers = "nl")
     fun inDutchTheSheetSpeaksDutch() {
-        rule.setContent { SettingsSheet(state = rememberSettingsSheetState(initiallyOpen = true), model = model()) }
+        rule.setContent { SettingsInSheet(state = rememberSettingsSheetState(initiallyOpen = true), model = model()) }
         rule.onNodeWithText("Instellingen").assertExists()
         rule.onNodeWithText("Taal").assertExists()
+    }
+}
+
+/**
+ * Settings now live in their own tab (SettingsContent); the slide-up sheet carries the Console.
+ * These tests still check both pieces, so they put the content in the sheet.
+ */
+@Composable
+private fun SettingsInSheet(state: SettingsSheetState, model: SettingsModel) {
+    SlideUpSheet(state = state, title = stringResource(R.string.settings_title), closeDescription = "Close settings") {
+        SettingsContent(model)
     }
 }

@@ -1,9 +1,7 @@
 # Settings sheet (SettingsScreen.kt).
 STRINGS = [
     ("settings_title", "Settings", "Ayarlar", "Instellingen"),
-    ("settings_open", "Open settings", "Ayarları aç", "Instellingen openen"),
-    ("settings_handle", "Settings: swipe up or tap", "Ayarlar: yukarı kaydır veya dokun", "Instellingen: omhoog vegen of tikken"),
-    ("settings_close", "Close settings", "Ayarları kapat", "Instellingen sluiten"),
+    ("cat_settings_sub", "Language · apps · device names · about", "Dil · uygulamalar · cihaz adları · hakkında", "Taal · apps · apparaatnamen · over"),
     ("settings_apps", "Apps", "Uygulamalar", "Apps"),
     ("settings_favorite_rows", "Favorite rows", "Favori satırları", "Rijen favorieten"),
     ("settings_row_less", "One row less", "Bir satır az", "Eén rij minder"),

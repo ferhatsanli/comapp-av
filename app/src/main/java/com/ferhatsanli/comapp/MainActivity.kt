@@ -177,7 +177,7 @@ import com.ferhatsanli.comapp.ui.glass.GlassScreen
 import com.ferhatsanli.comapp.ui.glass.LocalGlassPalette
 import com.ferhatsanli.comapp.ui.glass.ReorderableColumn
 import com.ferhatsanli.comapp.ui.glass.drawCommandsIcon
-import com.ferhatsanli.comapp.ui.glass.drawConsoleIcon
+import com.ferhatsanli.comapp.ui.glass.drawSettingsIcon
 import com.ferhatsanli.comapp.ui.glass.drawDownloadIcon
 import com.ferhatsanli.comapp.ui.glass.drawNetworkIcon
 import com.ferhatsanli.comapp.ui.glass.drawNextTrackIcon
@@ -269,29 +269,19 @@ private enum class Category(
         listOf(CardId.DOWNLOAD_ADD, CardId.DOWNLOAD_LIST, CardId.DOWNLOAD_LIMIT),
         { tint -> drawDownloadIcon(tint) },
     ),
-    CONSOLE(
-        R.string.cat_console, R.string.cat_console_sub, GlassColors.Green, listOf(CardId.CONSOLE, CardId.RECENT_COMMANDS),
-        { tint -> drawConsoleIcon(tint) },
+    // Settings is a tab like the others; it shows SettingsContent instead of cards. (The Console
+    // it replaced in the bar now slides up from under the bar, in Developer Mode.)
+    SETTINGS(
+        R.string.settings_title, R.string.cat_settings_sub, GlassColors.Violet, emptyList(),
+        { tint -> drawSettingsIcon(tint) },
     ),
 }
 
 /**
- * Tools inside the Console folder in landscape. The list sits on the left; the selected tool's
- * window fills the right-hand pane. Add a tool here (and its window in the right pane) to have
- * it show up under Console.
- */
-private enum class ConsoleTool(val label: String, val description: String) {
-    LOGS("Logs", "Recent events, errors and crashes"),
-    COMMANDS("Recent commands", "The last ${RecentCommands.SHOWN} commands and how they went"),
-}
-
-/**
- * What's open in the landscape right pane besides the usual info cards: a Console tool (which
- * takes the place of the info cards), or one info card of the open category (on top of them).
- * The connection card stays above all of it.
+ * What's open in the landscape right pane besides the usual info cards: one info card of the
+ * open category (on top of them). The connection card stays above all of it.
  */
 private sealed interface RightPaneView {
-    data class Tool(val tool: ConsoleTool) : RightPaneView
     data class Info(val card: CardId) : RightPaneView
 }
 
@@ -494,8 +484,6 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     var openCategory by rememberSaveable { mutableStateOf<Category?>(null) }
     // Console: show only warnings and errors.
     var consoleErrorsOnly by rememberSaveable { mutableStateOf(false) }
-    // Landscape Console folder: the tool whose window is shown in the right pane, if any.
-    var consoleTool by rememberSaveable { mutableStateOf<ConsoleTool?>(null) }
     // Landscape: the open category's info card shown in the right pane, if any.
     var openInfoCard by rememberSaveable { mutableStateOf<CardId?>(null) }
 
@@ -523,7 +511,17 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     }
     var pickingFavorite by remember { mutableStateOf(false) }
     // Settings, which slides up from under the bottom bar.
-    val settingsSheet = rememberSettingsSheetState()
+    // The Console (Developer Mode): slides up from under the bottom bar.
+    val consoleSheet = rememberSettingsSheetState()
+    // The small pill on the bottom bar: swipe up (or tap) for the Console.
+    val consoleHandle: @Composable () -> Unit = {
+        SheetHandle(
+            description = stringResource(R.string.console_handle),
+            openLabel = stringResource(R.string.console_open),
+            onOpen = consoleSheet::open,
+        )
+    }
+
     val appsPrefs = remember { context.getSharedPreferences(APPS_PREFS, Context.MODE_PRIVATE) }
     var recentApps by remember(device.id) {
         mutableStateOf(ServerApps.decode(appsPrefs.getString("recent.${device.id}", null)))
@@ -550,7 +548,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     // Developer Mode (Settings) shows the Console, the Realtime Database and Latest command cards
     // and the version under the computer's name; off, the app shows only what a user needs.
     var developerMode by remember { mutableStateOf(settingsPrefs.getBoolean("developerMode", false)) }
-    val shownCategories = if (developerMode) categoryOrder else categoryOrder.filter { it != Category.CONSOLE }
+    val shownCategories = categoryOrder
     val cardOrders = remember {
         mutableStateMapOf<Category, List<CardId>>().apply {
             Category.entries.forEach { category ->
@@ -562,13 +560,8 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     }
     val openProgress = remember { Animatable(if (openCategory != null) 1f else 0f) }
     LaunchedEffect(developerMode) {
-        // Turned off while the Console was open: leave it for the first category still shown.
-        if (!developerMode && selectedCategory == Category.CONSOLE) selectedCategory = shownCategories.first()
-        if (!developerMode && openCategory == Category.CONSOLE) {
-            consoleTool = null
-            openProgress.snapTo(0f)
-            openCategory = null
-        }
+        // Turned off while the Console was up: put it away.
+        if (!developerMode) consoleSheet.close()
     }
     var sleepHours by rememberSaveable { mutableStateOf("0") }
     var sleepMinutes by rememberSaveable { mutableStateOf("30") }
@@ -659,7 +652,6 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     // Landscape drill-down: going into a category slides its cards in from the right; going
     // back slides them out to the right again and the category list returns from the left.
     fun openCategoryFolder(category: Category) {
-        consoleTool = null
         openInfoCard = null
         openCategory = category
         selectedCategory = category // keep portrait's tab in sync if the phone is rotated
@@ -693,7 +685,6 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     }
 
     fun closeCategoryFolder() {
-        consoleTool = null // the right pane goes back to the info cards right away
         openInfoCard = null
         scope.launch {
             openProgress.animateTo(0f, tween(durationMillis = 250))
@@ -2266,15 +2257,15 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
 
     // Portrait: a fixed bottom navigation bar, pinned outside the scrolling content.
     val bottomNav: @Composable () -> Unit = {
-        // Swiping up on the bar (or tapping its handle) brings Settings up from underneath.
-        GlassNavSurface(Modifier.fillMaxWidth().swipeUpToOpen(settingsSheet)) {
+        // In Developer Mode, swiping up on the bar (or tapping its handle) brings the Console up.
+        GlassNavSurface(Modifier.fillMaxWidth().then(if (developerMode) Modifier.swipeUpToOpen(consoleSheet) else Modifier)) {
             // The glass runs on behind the system navigation bar; the tabs and the light stay above it.
             Column(
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars),
             ) {
-                SettingsHandle { settingsSheet.open() }
+                if (developerMode) consoleHandle() else Spacer(Modifier.height(14.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -3026,7 +3017,48 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
         }
     }
 
-    val categoryCards: @Composable (Category) -> Unit = { category ->
+    // What the Settings tab shows and changes.
+    val settingsModel = SettingsModel(
+        favoriteRows = favoriteRows,
+        onFavoriteRows = { rows ->
+            favoriteRows = FavoriteApps.clampRows(rows)
+            settingsPrefs.edit().putInt("favoriteRows", favoriteRows).apply()
+            AppLog.info("Settings", "Favorite rows set to $favoriteRows")
+        },
+        deviceNameCount = deviceNames.size,
+        onImportNames = { names, done ->
+            // One multi-path write: every name lands, or none does (the Rules check each).
+            dataRef("network/aliases").updateChildren(names.mapValues { it.value as Any })
+                .addOnSuccessListener {
+                    AppLog.info("Network", "Imported ${names.size} device names")
+                    done(Result.success(names.size))
+                }
+                .addOnFailureListener { exception ->
+                    AppLog.error("Network", "Could not import device names: ${exception.localizedMessage}")
+                    done(Result.failure(exception))
+                }
+        },
+        appVersion = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        computerName = device.name,
+        serverVersion = device.agentVersion,
+        developerMode = developerMode,
+        onDeveloperMode = { on ->
+            developerMode = on
+            settingsPrefs.edit().putBoolean("developerMode", on).apply()
+            AppLog.info("Settings", "Developer Mode " + if (on) "on" else "off")
+        },
+        language = AppLanguage.current(context),
+        onLanguage = { language ->
+            AppLog.info("Settings", "Language set to ${language.name}")
+            AppLanguage.apply(context, language)
+        },
+    )
+
+    val categoryCards: @Composable (Category) -> Unit = categoryCards@{ category ->
+        if (category == Category.SETTINGS) {
+            SettingsContent(settingsModel)
+            return@categoryCards
+        }
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -3071,27 +3103,6 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 categoryCards(category)
-            }
-        }
-    }
-
-    // Landscape Console folder: a list of tools; tapping one opens its window in the right pane,
-    // tapping it again closes it.
-    val consoleTools: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                stringResource(R.string.pick_tool),
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalGlassPalette.current.inkMuted,
-            )
-            ConsoleTool.entries.forEach { tool ->
-                GlassFolderRow(
-                    title = tool.label,
-                    subtitle = tool.description,
-                    accent = Category.CONSOLE.accent,
-                    selected = consoleTool == tool,
-                    onClick = { consoleTool = if (consoleTool == tool) null else tool },
-                )
             }
         }
     }
@@ -3261,11 +3272,11 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                             Spacer(Modifier.width(8.dp))
                             // The header (and its reorder button) isn't on screen inside a
                             // folder, so the folder bar carries its own - when there are at
-                            // least two cards here to reorder. Console lists tools, not cards.
+                            // least two cards here to reorder. Settings has no cards.
                             val interactiveCount = visibleCards(category).count { it.kind == CardKind.INTERACTIVE }
-                            if (category != Category.CONSOLE && interactiveCount >= 2) reorderButton()
+                            if (category != Category.SETTINGS && interactiveCount >= 2) reorderButton()
                         }
-                        if (category == Category.CONSOLE) consoleTools() else landscapeFolder(category)
+                        if (category == Category.SETTINGS) SettingsContent(settingsModel) else landscapeFolder(category)
                     }
                 }
             }
@@ -3494,10 +3505,10 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .swipeUpToOpen(settingsSheet)
+                            .then(if (developerMode) Modifier.swipeUpToOpen(consoleSheet) else Modifier)
                             .windowInsetsPadding(WindowInsets.navigationBars),
                     ) {
-                        SettingsHandle { settingsSheet.open() }
+                        if (developerMode) consoleHandle()
                         CommandStatusLight(commandLight)
                     }
                 } else {
@@ -3535,10 +3546,9 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                         landscapeNavigator()
                         verticalDivider()
                         val infoScroll = rememberScrollState()
-                        // A Console tool, or an info card of the open category, while one is open.
+                        // An info card of the open category, while one is open.
                         val openCategoryCards = openCategory?.let { cardOrders[it] ?: it.cards }.orEmpty()
                         val rightPaneTool: RightPaneView? = when {
-                            openCategory == Category.CONSOLE && consoleTool != null -> RightPaneView.Tool(consoleTool!!)
                             openInfoCard != null && openInfoCard in openCategoryCards -> RightPaneView.Info(openInfoCard!!)
                             else -> null
                         }
@@ -3572,10 +3582,6 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                                         errorText()
                                     }
                                     when (tool) {
-                                        is RightPaneView.Tool -> when (tool.tool) {
-                                            ConsoleTool.LOGS -> consoleCard()
-                                            ConsoleTool.COMMANDS -> recentCommandsCard()
-                                        }
                                         // The opened info card goes first; the usual ones stay below it.
                                         is RightPaneView.Info -> {
                                             cardContent(tool.card)
@@ -3596,8 +3602,10 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                             .fillMaxSize()
                             // Swipe left/right anywhere to change tab. Vertical drags still scroll
                             // (the scroll claims them first), and horizontally scrolling rows inside
-                            // cards keep their own swipes.
-                            .pointerInput(Unit) {
+                            // cards keep their own swipes. Keyed on the tabs: a gesture
+                            // handler started with an older list (before the tabs changed)
+                            // would never reach a tab added since.
+                            .pointerInput(shownCategories) {
                                 detectHorizontalDragGestures(
                                     onDragStart = {
                                         swipeTracker.resetTracking()
@@ -3641,53 +3649,28 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                         header()
                         connectionCard()
                         categoryContent()
-                        systemInfoCard()
-                        latestCommandCard()
+                        // Settings is about the app, not the computer: no System Info under it.
+                        if (selectedCategory != Category.SETTINGS) {
+                            systemInfoCard()
+                            latestCommandCard()
+                        }
                         errorText()
                     }
                 }
             }
         }
 
-        // Settings: over everything, sliding up from under the bottom bar.
-        SettingsSheet(
-            state = settingsSheet,
-            model = SettingsModel(
-                favoriteRows = favoriteRows,
-                onFavoriteRows = { rows ->
-                    favoriteRows = FavoriteApps.clampRows(rows)
-                    settingsPrefs.edit().putInt("favoriteRows", favoriteRows).apply()
-                    AppLog.info("Settings", "Favorite rows set to $favoriteRows")
-                },
-                deviceNameCount = deviceNames.size,
-                onImportNames = { names, done ->
-                    // One multi-path write: every name lands, or none does (the Rules check each).
-                    dataRef("network/aliases").updateChildren(names.mapValues { it.value as Any })
-                        .addOnSuccessListener {
-                            AppLog.info("Network", "Imported ${names.size} device names")
-                            done(Result.success(names.size))
-                        }
-                        .addOnFailureListener { exception ->
-                            AppLog.error("Network", "Could not import device names: ${exception.localizedMessage}")
-                            done(Result.failure(exception))
-                        }
-                },
-                appVersion = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                computerName = device.name,
-                serverVersion = device.agentVersion,
-                developerMode = developerMode,
-                onDeveloperMode = { on ->
-                    developerMode = on
-                    settingsPrefs.edit().putBoolean("developerMode", on).apply()
-                    AppLog.info("Settings", "Developer Mode " + if (on) "on" else "off")
-                },
-                language = AppLanguage.current(context),
-                onLanguage = { language ->
-                    AppLog.info("Settings", "Language set to ${language.name}")
-                    AppLanguage.apply(context, language)
-                },
-            ),
-        )
+        // The Console (Developer Mode): over everything, sliding up from under the bottom bar.
+        if (developerMode) {
+            SlideUpSheet(
+                state = consoleSheet,
+                title = stringResource(R.string.cat_console),
+                closeDescription = stringResource(R.string.console_close),
+            ) {
+                consoleCard()
+                recentCommandsCard()
+            }
+        }
     }
 }
 

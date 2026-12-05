@@ -12,9 +12,11 @@ STRINGS = [
     ("cat_downloads", "Downloads", "İndirmeler", "Downloads"),
     ("cat_downloads_sub", "Torrents · links · speed limit", "Torrent'ler · bağlantılar · hız sınırı", "Torrents · links · snelheidslimiet"),
     ("cat_console", "Console", None, None),
-    ("cat_console_sub", "App log · errors · recent commands", None, None),
+    # The Console sheet under the bottom bar (Developer Mode only).
+    ("console_open", "Open the Console", None, None),
+    ("console_handle", "Console: swipe up or tap", None, None),
+    ("console_close", "Close the Console", None, None),
     ("categories", "Categories", "Kategoriler", "Categorieën"),
-    ("pick_tool", "Pick a tool to open it on the right.", "Sağda açmak için bir araç seç.", "Kies een hulpmiddel om het rechts te openen."),
     # Errors shown under the cards
     ("err_no_command_id", "Could not allocate a command ID.", "Komut kimliği alınamadı.", "Kan geen opdracht-ID toewijzen."),
     ("err_send_failed", "Could not send %1$s. Check the connection and try again.", "%1$s gönderilemedi. Bağlantıyı kontrol edip tekrar dene.", "Kan %1$s niet verzenden. Controleer de verbinding en probeer het opnieuw."),

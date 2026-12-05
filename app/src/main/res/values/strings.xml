@@ -79,9 +79,10 @@
     <string name="cat_downloads">Downloads</string>
     <string name="cat_downloads_sub">Torrents · links · speed limit</string>
     <string name="cat_console" translatable="false">Console</string>
-    <string name="cat_console_sub" translatable="false">App log · errors · recent commands</string>
+    <string name="console_open" translatable="false">Open the Console</string>
+    <string name="console_handle" translatable="false">Console: swipe up or tap</string>
+    <string name="console_close" translatable="false">Close the Console</string>
     <string name="categories">Categories</string>
-    <string name="pick_tool">Pick a tool to open it on the right.</string>
     <string name="err_no_command_id">Could not allocate a command ID.</string>
     <string name="err_send_failed">Could not send %1$s. Check the connection and try again.</string>
     <string name="err_save_limit">Could not save the speed limit.</string>
@@ -322,9 +323,7 @@
     <string name="si_desktop_off">Desktop: Off (text mode)</string>
     <string name="si_note">CPU-side only: RAM, SSD, Wi-Fi/Bluetooth, and any discrete GPU aren\'t measurable in software on this hardware.</string>
     <string name="settings_title">Settings</string>
-    <string name="settings_open">Open settings</string>
-    <string name="settings_handle">Settings: swipe up or tap</string>
-    <string name="settings_close">Close settings</string>
+    <string name="cat_settings_sub">Language · apps · device names · about</string>
     <string name="settings_apps">Apps</string>
     <string name="settings_favorite_rows">Favorite rows</string>
     <string name="settings_row_less">One row less</string>
