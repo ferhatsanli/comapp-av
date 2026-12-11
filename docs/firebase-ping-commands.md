@@ -60,6 +60,26 @@ firebase deploy --only database --project comapp-av
 
 The configured `comapp-av-default-rtdb` instance is the verified default database at `https://comapp-av-default-rtdb.europe-west1.firebasedatabase.app`.
 
+## Automatic rules deploy (GitHub Actions)
+
+`.github/workflows/rules-deploy.yml` deploys `database.rules.json` to `comapp-prod-38cb2` when a
+push to `public-release` changes that file, after `tools/build_rules.py --check` and the rules
+tests pass. Without the secret below the run stays green and shows the notice
+"FIREBASE_SERVICE_ACCOUNT not set, rules not deployed".
+
+One-time setup (CEO):
+
+1. Open the Google Cloud console for project `comapp-prod-38cb2`, go to IAM & Admin > Service
+   Accounts, and create a service account (for example `github-rules-deploy`).
+2. Give it the role "Firebase Realtime Database Admin" and nothing else.
+3. Open the service account, Keys > Add key > Create new key > JSON. A `.json` file downloads.
+4. On GitHub: repository Settings > Secrets and variables > Actions > New repository secret.
+   Name `FIREBASE_SERVICE_ACCOUNT`, value: the whole content of the JSON file. Then delete the
+   downloaded file from the computer.
+
+Run it by hand: GitHub > Actions > "Firebase Rules deploy" > Run workflow, choose branch
+`public-release`, Run workflow. On any other branch the tests run but nothing is deployed.
+
 ## Run Rules tests
 
 Install the Node test dependencies once with `npm install`. The tests use only the Realtime Database Emulator and mock UID claims. They never connect to production:

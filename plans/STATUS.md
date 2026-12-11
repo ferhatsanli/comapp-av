@@ -15,6 +15,10 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
   task resumes. Waiting for the device test on the Watch7 (needs the watch on wireless
   debugging and Ferhat at the Mac).
 
+- `ci/rules-deploy`: task 0005 (rules auto-deploy workflow `.github/workflows/rules-deploy.yml`,
+  setup steps in `docs/firebase-ping-commands.md`) done locally, waiting for the Planner's check,
+  push and PR into `public-release`.
+
 ## Done recently
 - ADB card (Developer Mode, Commands tab): address on top (Wi-Fi IP or Custom IP, IPv4 or
   Tailscale MagicDNS), then two steps changed only by buttons: Pair (`ADB_PAIR`), Connect
@@ -53,11 +57,13 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
 - macOS widget needs full Xcode: the Mac (macOS 26.7.3) has only the Command Line Tools; also
   `brew install xcodegen`. Decide when to install Xcode.
 - Firebase rules auto-deploy needs a service account with rules-deploy permission stored as a
-  GitHub secret (one-time setup).
+  GitHub secret `FIREBASE_SERVICE_ACCOUNT` (one-time setup, steps in
+  `docs/firebase-ping-commands.md`, "Automatic rules deploy").
 
 ## Next
 1. Queue switch (phone and rules here, agent in comapp-agent).
-2. Firebase rules auto-deploy workflow (ready to run once the secret exists).
+2. Firebase rules auto-deploy: review and merge `ci/rules-deploy` (task 0005); runs once the
+   secret exists.
 3. macOS widget Phase 0, once Xcode is installed.
 4. Wear task 0003 device test, then the Wear app continues on `wear-app`.
 5. Later: Deck Mode (`plans/pending/deck-mode.md`), public release steps, Windows agent.

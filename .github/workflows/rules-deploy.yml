@@ -1,0 +1,76 @@
+name: Firebase Rules deploy
+
+# Deploys database.rules.json to the live database after the rules tests pass.
+# Needs the repository secret FIREBASE_SERVICE_ACCOUNT (service account JSON key);
+# without it the job stays green and only prints a notice.
+on:
+  push:
+    branches: [public-release]
+    paths:
+      - database.rules.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deploys at the same time; a newer run waits for the running one.
+concurrency:
+  group: rules-deploy-comapp-prod-38cb2
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FIREBASE_TOOLS_VERSION: 15.36.0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: python3 tools/build_rules.py --check
+      - run: npm ci
+      - run: npm install --global "firebase-tools@${FIREBASE_TOOLS_VERSION}"
+      - run: npm run test:firebase-rules
+
+      - name: Check deploy secret
+        id: secret
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT not set, rules not deployed"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Note when not on public-release
+        if: github.ref != 'refs/heads/public-release'
+        run: echo "::notice::Rules are deployed only from public-release, not from ${GITHUB_REF}"
+
+      - name: Write service account key
+        if: steps.secret.outputs.present == 'true' && github.ref == 'refs/heads/public-release'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          umask 077
+          key_file="$RUNNER_TEMP/firebase-service-account.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$key_file"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$key_file" >> "$GITHUB_ENV"
+
+      - name: Deploy rules
+        if: steps.secret.outputs.present == 'true' && github.ref == 'refs/heads/public-release'
+        run: firebase deploy --only database --project comapp-prod-38cb2 --non-interactive
+
+      - name: Remove service account key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/firebase-service-account.json"
