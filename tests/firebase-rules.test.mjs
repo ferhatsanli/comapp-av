@@ -966,6 +966,27 @@ try {
     await assertFails(update(command(piDb, "ping-adbr"), { status: "FAILED", errorCode: "ADB_RESTART_FAILED", processingAt: null }));
   });
 
+  await check("Queue switch: optional queued, only true, on any action, immutable after creation", async () => {
+    await assertSucceeds(set(command(androidDb, "q-ping"), { action: "PING", status: "PENDING", queued: true }));
+    await assertSucceeds(set(command(androidDb, "q-sleep"), { action: "SLEEP", status: "PENDING", createdAt: Date.now(),
+      queued: true }));
+    await assertSucceeds(set(command(androidDb, "q-none"), { action: "PING", status: "PENDING" }));
+    for (const [id, queued] of [["q-false", false], ["q-string", "true"], ["q-number", 1]]) {
+      await assertFails(set(command(androidDb, id), { action: "PING", status: "PENDING", queued }));
+    }
+    // Nobody changes it afterwards: not the phone, not the agent while it claims or finishes.
+    await assertFails(update(command(androidDb, "q-ping"), { queued: null }));
+    await assertFails(update(command(androidDb, "q-none"), { queued: true }));
+    await assertFails(update(command(piDb, "q-ping"), { status: "PROCESSING", processingAt: Date.now(), queued: null }));
+    await assertFails(update(command(piDb, "q-none"), { status: "PROCESSING", processingAt: Date.now(), queued: true }));
+    await assertSucceeds(update(command(piDb, "q-ping"), { status: "PROCESSING", processingAt: Date.now() }));
+    await assertFails(update(command(piDb, "q-ping"), { status: "SUCCESS", result: "PONG", processingAt: null, queued: null }));
+    await assertSucceeds(update(command(piDb, "q-ping"), { status: "SUCCESS", result: "PONG", processingAt: null }));
+    // A queued command can still be cancelled; the mark stays.
+    await assertFails(update(command(androidDb, "q-sleep"), { status: "CANCELLED", queued: null }));
+    await assertSucceeds(update(command(androidDb, "q-sleep"), { status: "CANCELLED" }));
+  });
+
   await check("Cancel from Recent commands: the phone moves PENDING or PROCESSING to CANCELLED, nothing else", async () => {
     const cancel = { status: "CANCELLED", processingAt: null };
     // Pending: the phone cancels; the agent can no longer claim it.

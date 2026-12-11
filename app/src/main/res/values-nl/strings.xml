@@ -93,6 +93,11 @@
     <string name="rs_text">Hij herstart meteen en komt vanzelf terug. De agent maakt weer verbinding zodra hij opgestart is.</string>
     <string name="rs_text_mac">Apps krijgen de kans om op te slaan; een app met niet-opgeslagen werk kan de herstart op het scherm van de Mac tegenhouden.</string>
     <string name="rs_action">Herstarten</string>
+    <string name="queue_switch">Uitvoeren bij ontwaken</string>
+    <string name="queue_warning">Opdrachten wachten tot de computer ontwaakt</string>
+    <string name="queue_power_text">Dit wordt uitgevoerd zodra de computer ontwaakt.</string>
+    <string name="queue_action">In wachtrij</string>
+    <string name="queue_mark">In wachtrij</string>
     <string name="uc_title">De update annuleren?</string>
     <string name="uc_text">De lopende stap wordt gevraagd te stoppen en krijgt 10 seconden, daarna wordt de rest beëindigd. Updates die al klaar zijn blijven geïnstalleerd; macOS bewaart wat het heeft gedownload en maakt een installatie die het zelf begonnen was af of draait die terug.</string>
     <string name="uc_action">Update annuleren</string>

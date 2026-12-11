@@ -60,7 +60,7 @@ def action_results():
             yield action, result
 # Fields the phone sets and the agent must leave alone.
 IMMUTABLE = ("action", "app", "text", "createdAt", "durationMinutes", "mode", "language", "state", "source", "url",
-             "media", "volume") + ADB_FIELDS
+             "media", "volume", "queued") + ADB_FIELDS
 PLATFORMS = ("linux", "macos", "windows")
 CODE = "/^[A-HJ-NP-Z2-9]{8}$/"   # 8 characters, no 0/O/1/I
 PAIRING_TTL_MS = 600000
@@ -234,6 +234,9 @@ def command_rules():
             "pairPort": whole("newData.val() >= 1 && newData.val() <= 65535"),
             "pairCode": leaf("newData.isString() && newData.val().matches(/^[0-9]{6}$/)"),
             "detail": text(1, 200),
+            # Queue switch: the phone marks a command sent while the computer may be asleep; the
+            # agent runs it when it wakes. Only true (no field means not queued).
+            "queued": leaf("newData.isBoolean() && newData.val() === true"),
             "url": leaf(
                 "newData.isString() && newData.val().length <= 4096 && ((newData.parent().child('source').val() === 'MAGNET'"
                 " && newData.val().matches(/^magnet:[?][^ ]+$/)) || (newData.parent().child('source').val() === 'URL'"

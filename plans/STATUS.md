@@ -1,5 +1,5 @@
 # Status: comapp-av
-Updated: 2026-12-11 03:05 (Europe/Amsterdam)
+Updated: 2026-12-11 03:23 (Europe/Amsterdam)
 
 ComApp ("Communication App"): the phone app sends commands through Firebase Realtime Database
 (`comapp-prod-38cb2`, data under `users/{uid}/devices/{agentUid}/...`); the agent on each computer
@@ -9,6 +9,9 @@ From 2026-12-11 the project is run only through the agent team (Planner: any ses
 agent-team-planner skill). This file is the Planner's handover; keep it current.
 
 ## Now
+- `feat/queue-switch`: task 0004 (queue switch, phone and rules) code done, phone 2.21.0
+  (versionCode 55); build, unit and rules tests green. Next: device test on the S25. The new
+  `queued` rule is not live until `firebase deploy --only database`.
 - `public-release` at c2ca83b: phone 2.20.0 (versionCode 54). CI green.
 - `wear-app`: task 0003 (watch main screen: status ring, Ping, Power) code done, watch 1.1.0
   (100006), build and 22 new unit tests green; two commits still only on the Mac, pushed when the
@@ -16,6 +19,10 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
   debugging and Ferhat at the Mac).
 
 ## Done recently
+- Queue switch (task 0004, code): "Queue until awake" above the Commands cards, kept across
+  restarts, orange warning while on; buttons don't lock on a pending command; every command
+  carries `queued: true`; Sleep, Shutdown and Restart confirm with "Queue"; Recent commands marks
+  pending queued commands "Queued". Rules: optional immutable `queued` (true only). 2.21.0.
 - ADB card (Developer Mode, Commands tab): address on top (Wi-Fi IP or Custom IP, IPv4 or
   Tailscale MagicDNS), then two steps changed only by buttons: Pair (`ADB_PAIR`), Connect
   (`ADB_CONNECT`); header button `ADB_RESTART`. 2.18.0 to 2.19.0.
@@ -44,7 +51,7 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
 - The wear-app branch already used phone versionCode 53: keep `public-release` above it.
 
 ## Waiting on Ferhat
-- `firebase deploy --only database` (cancel, MagicDNS and ADB_PAIR rules are not live yet), until
+- `firebase deploy --only database` (cancel, MagicDNS, ADB_PAIR and `queued` rules are not live yet), until
   the auto-deploy exists.
 - Real-device checks: ADB card steps, Tailscale on the Mac, swiping between tabs.
 - Install the phone app with `./gradlew :app:installDebug` only (plain `installDebug` also installs

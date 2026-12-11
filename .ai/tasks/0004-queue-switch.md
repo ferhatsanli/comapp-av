@@ -1,5 +1,5 @@
 # 0004: Queue switch (phone app and rules)
-Status: NEW
+Status: TESTING
 Branch: feat/queue-switch
 Plan: plans/STATUS.md, Decisions: "Queue switch"
 Goal: With a switch on, the CEO can send commands to a sleeping computer: buttons stay usable, every command is marked queued, and the agent runs them in order when it wakes.

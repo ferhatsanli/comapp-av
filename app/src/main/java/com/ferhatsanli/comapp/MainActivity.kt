@@ -548,6 +548,8 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
     // Developer Mode (Settings) shows the Console, the Realtime Database and Latest command cards
     // and the version under the computer's name; off, the app shows only what a user needs.
     var developerMode by remember { mutableStateOf(settingsPrefs.getBoolean("developerMode", false)) }
+    // Queue until awake (Commands tab): stays on until turned off, across app restarts.
+    var queueOn by remember { mutableStateOf(QueueSwitch.load(settingsPrefs)) }
     val shownCategories = categoryOrder
     val cardOrders = remember {
         mutableStateMapOf<Category, List<CardId>>().apply {
@@ -630,9 +632,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
             commandLight = CommandLight.OFF
         }
     }
-    val canSend = connected == true &&
-        !sending &&
-        (commandStatus !in setOf("PENDING", "PROCESSING") || (serverAsleep && commandStatus == "PENDING"))
+    val canSend = QueueSwitch.canSend(connected, sending, commandStatus, serverAsleep, queueOn)
 
     // Pull-to-refresh: drop and re-open the Realtime Database connection, then wait until
     // it reports connected again (or give up after a few seconds).
@@ -710,14 +710,18 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                 error = exception.localizedMessage ?: res.getString(R.string.err_send_failed, action)
                 AppLog.error("Command", "$action could not be sent: ${exception.localizedMessage}")
             }
+            val queued = queueOn
             val writeCommand = {
-                newCommand.setValue(payload)
+                newCommand.setValue(QueueSwitch.mark(payload, queued))
                     .addOnSuccessListener {
                         sending = false
                         commandAction = action
                         commandId = id
                         commandStatus = "PENDING"
-                        AppLog.info("Command", "$action sent (${shortId(id)}), waiting for the agent")
+                        AppLog.info(
+                            "Command",
+                            "$action sent (${shortId(id)}), " + if (queued) "queued until the computer wakes" else "waiting for the agent",
+                        )
                     }
                     .addOnFailureListener { exception -> onFailure(exception) }
             }
@@ -1009,6 +1013,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                         errorCode = fields["errorCode"] as? String,
                         sentAtMs = RecentCommands.pushIdTimeMs(id),
                         details = RecentCommands.details(fields),
+                        queued = RecentCommands.queued(fields),
                     )
                 }.sortedByDescending { it.id }
             }
@@ -1234,7 +1239,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
         val id = commandId
         if (id != null && commandStatus == "PENDING") {
             delay(PENDING_WARNING_MILLIS)
-            if (sleepCycle?.sleeping == true) {
+            if (sleepCycle?.sleeping == true || queueOn) {
                 // Expected: it runs at the next wake-up.
                 AppLog.info("Command", "$commandAction (${shortId(id)}) queued until the server computer wakes up")
                 return@LaunchedEffect
@@ -1247,19 +1252,27 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
         }
     }
 
+    // Queue switch on: Sleep, Shutdown and Restart say they run as soon as the computer wakes,
+    // and their confirm button reads "Queue".
+    val queuedPowerText: @Composable (String) -> String = { action ->
+        if (QueueSwitch.confirmsPower(action, queueOn)) "\n\n" + stringResource(R.string.queue_power_text) else ""
+    }
+    val powerConfirmLabel: @Composable (String, Int) -> String = { action, label ->
+        stringResource(if (QueueSwitch.confirmsPower(action, queueOn)) R.string.queue_action else label)
+    }
+
     val request = sleepRequest
     if (request != null) {
         AlertDialog(
             onDismissRequest = { sleepRequest = null },
             title = { Text(stringResource(R.string.sleep_title)) },
             text = {
-                Text(
-                    if (request.minutes == null) {
-                        stringResource(R.string.sleep_text_morning)
-                    } else {
-                        stringResource(R.string.sleep_text_for, PingProtocol.formatDuration(res, request.minutes))
-                    },
-                )
+                val sleepText = if (request.minutes == null) {
+                    stringResource(R.string.sleep_text_morning)
+                } else {
+                    stringResource(R.string.sleep_text_for, PingProtocol.formatDuration(res, request.minutes))
+                }
+                Text(sleepText + queuedPowerText(PingProtocol.SLEEP_ACTION))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -1268,7 +1281,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                         PingProtocol.SLEEP_ACTION,
                         PingProtocol.sleepCommand(request.minutes),
                     )
-                }) { Text(stringResource(R.string.sleep_action)) }
+                }) { Text(powerConfirmLabel(PingProtocol.SLEEP_ACTION, R.string.sleep_action)) }
             },
             dismissButton = {
                 TextButton(onClick = { sleepRequest = null }) { Text(stringResource(R.string.common_cancel)) }
@@ -1330,7 +1343,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
             title = { Text(stringResource(R.string.sd_title)) },
             text = {
                 Text(
-                    stringResource(R.string.sd_text),
+                    stringResource(R.string.sd_text) + queuedPowerText(PingProtocol.SHUTDOWN_ACTION),
                 )
             },
             confirmButton = {
@@ -1341,7 +1354,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                         PingProtocol.SHUTDOWN_ACTION,
                         PingProtocol.shutdownCommand(),
                     )
-                }) { Text(stringResource(R.string.sd_action), color = GlassColors.Red) }
+                }) { Text(powerConfirmLabel(PingProtocol.SHUTDOWN_ACTION, R.string.sd_action), color = GlassColors.Red) }
             },
             dismissButton = {
                 TextButton(onClick = { shutdownRequested = false }) { Text(stringResource(R.string.common_cancel)) }
@@ -1414,20 +1427,15 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
             onDismissRequest = { restartRequested = false },
             title = { Text(stringResource(R.string.rs_title)) },
             text = {
-                Text(
-                    stringResource(R.string.rs_text) + if (device.platform == "macos") {
-                        " " + stringResource(R.string.rs_text_mac)
-                    } else {
-                        ""
-                    },
-                )
+                val macNote = if (device.platform == "macos") " " + stringResource(R.string.rs_text_mac) else ""
+                Text(stringResource(R.string.rs_text) + macNote + queuedPowerText(PingProtocol.RESTART_ACTION))
             },
             confirmButton = {
                 TextButton(onClick = {
                     restartRequested = false
                     activeButton = "restart"
                     sendCommand(PingProtocol.RESTART_ACTION, PingProtocol.restartCommand())
-                }) { Text(stringResource(R.string.rs_action), color = GlassColors.Amber) }
+                }) { Text(powerConfirmLabel(PingProtocol.RESTART_ACTION, R.string.rs_action), color = GlassColors.Amber) }
             },
             dismissButton = {
                 TextButton(onClick = { restartRequested = false }) { Text(stringResource(R.string.common_cancel)) }
@@ -2366,6 +2374,15 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                                 fontSize = 14.sp,
                                 modifier = Modifier.weight(1f),
                             )
+                            if (RecentCommands.showsQueuedMark(command)) {
+                                Text(
+                                    stringResource(R.string.queue_mark),
+                                    color = GlassColors.Orange,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                            }
                             Text(if (open) "▴" else "▾", color = palette.inkMuted)
                         }
                         AnimatedVisibility(visible = open) {
@@ -3054,6 +3071,30 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
         },
     )
 
+    // Commands tab, above the cards: Queue until awake, with an orange warning line while on.
+    val queueSwitch: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassSwitchRow(
+                title = stringResource(R.string.queue_switch),
+                checked = queueOn,
+                onCheckedChange = { on ->
+                    queueOn = on
+                    QueueSwitch.save(settingsPrefs, on)
+                    AppLog.info("Commands", "Queue until awake " + if (on) "on" else "off")
+                },
+                accent = GlassColors.Orange,
+            )
+            if (queueOn) {
+                Text(
+                    stringResource(R.string.queue_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GlassColors.Orange,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
+    }
+
     val categoryCards: @Composable (Category) -> Unit = categoryCards@{ category ->
         if (category == Category.SETTINGS) {
             SettingsContent(settingsModel)
@@ -3064,6 +3105,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             reorderHint()
+            if (category == Category.COMMANDS) queueSwitch()
             val shown = visibleCards(category)
             ReorderableColumn(
                 items = shown,
@@ -3138,6 +3180,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             reorderHint()
+            if (category == Category.COMMANDS) queueSwitch()
             ReorderableColumn(
                 items = interactive,
                 itemKey = { it },

@@ -93,6 +93,11 @@
     <string name="rs_text">Hemen yeniden başlar ve kendiliğinden geri gelir. Açıldığında agent tekrar bağlanır.</string>
     <string name="rs_text_mac">Uygulamalara kaydetme fırsatı verilir; kaydedilmemiş işi olan bir uygulama Mac ekranında yeniden başlatmayı durdurabilir.</string>
     <string name="rs_action">Yeniden başlat</string>
+    <string name="queue_switch">Uyanınca çalıştır</string>
+    <string name="queue_warning">Komutlar bilgisayar uyanana kadar bekler</string>
+    <string name="queue_power_text">Bilgisayar uyanır uyanmaz çalışır.</string>
+    <string name="queue_action">Sıraya al</string>
+    <string name="queue_mark">Sırada</string>
     <string name="uc_title">Güncelleme iptal edilsin mi?</string>
     <string name="uc_text">Çalışan adımdan durması istenir ve 10 saniye verilir, sonra kalan her şey sonlandırılır. Tamamlanmış güncellemeler kurulu kalır; macOS indirdiklerini saklar ve kendi başlattığı bir kurulumu tamamlar ya da geri alır.</string>
     <string name="uc_action">Güncellemeyi iptal et</string>

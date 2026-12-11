@@ -13,6 +13,8 @@ internal data class RecentCommand(
     val sentAtMs: Long?,
     /** The command's own fields worth showing (text, mode, link, ...), label to value. */
     val details: List<Pair<String, String>>,
+    /** Sent with the queue switch on (`queued: true`): it waits until the computer wakes. */
+    val queued: Boolean = false,
 )
 
 internal object RecentCommands {
@@ -24,6 +26,12 @@ internal object RecentCommands {
     /** The ids of every command that can still be cancelled, from /commands as id to status. */
     fun unfinished(statuses: Map<String, String?>): List<String> =
         statuses.filterValues(::cancellable).keys.sorted()
+
+    /** The command's `queued` field: only a boolean true counts. */
+    fun queued(fields: Map<String, Any?>): Boolean = fields[QueueSwitch.FIELD] == true
+
+    /** The small "Queued" mark next to the status: a queued command still waiting for the agent. */
+    fun showsQueuedMark(command: RecentCommand): Boolean = command.queued && command.status == "PENDING"
 
     /** What a cancel writes: only the status changes, and a claim's time goes (see the Rules). */
     fun cancelUpdate(): Map<String, Any?> = mapOf("status" to CANCELLED, "processingAt" to null)

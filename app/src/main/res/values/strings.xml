@@ -128,6 +128,11 @@
     <string name="rs_text">It restarts right away and comes back by itself. The agent reconnects once it is up again.</string>
     <string name="rs_text_mac">Apps get the chance to save; one with unsaved work can stop the restart on the Mac\'s screen.</string>
     <string name="rs_action">Restart</string>
+    <string name="queue_switch">Queue until awake</string>
+    <string name="queue_warning">Commands wait until the computer wakes</string>
+    <string name="queue_power_text">It runs as soon as the computer wakes.</string>
+    <string name="queue_action">Queue</string>
+    <string name="queue_mark">Queued</string>
     <string name="uc_title">Cancel the update?</string>
     <string name="uc_text">The running step is asked to stop and gets 10 seconds, then whatever is left is ended. Updates that already finished stay installed; macOS keeps what it downloaded and finishes or rolls back an install it had begun itself.</string>
     <string name="uc_action">Cancel update</string>

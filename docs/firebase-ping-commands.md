@@ -84,6 +84,10 @@ Expected test output is one passing summary covering denied unauthenticated read
 
 The status transitions are the same as for `PING`. Speech has a side effect, so after an agent crash a stale `PROCESSING` claim can be read aloud a second time. The Rules still accept no other fields, so a command cannot carry a voice, a program name or shell text; the agent decides how to speak.
 
+## Queued commands (`queued`)
+
+Any command may carry `queued: true`: the phone's "Queue until awake" switch was on when it was sent, so it is meant to wait until the computer wakes and then run in order with the others. The field is optional, a boolean, only `true` is accepted (no field means not queued), and like the other request fields nobody may change or remove it after creation. A queued `SLEEP`, `SHUTDOWN` or `RESTART` skips the agent's 90-second age limit (agent side, comapp-agent task 0001); the 60-second `createdAt` check at creation still applies.
+
 ## SLEEP command
 
 `SLEEP` asks the agent to suspend the machine it runs on. A scheduled wake-up (see the agent repository) brings it back at a fixed time, so a forgotten or accidental SLEEP never leaves the laptop off for good.
