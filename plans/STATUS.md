@@ -1,5 +1,5 @@
 # Status: comapp-av
-Updated: 2026-12-11 03:05 (Europe/Amsterdam)
+Updated: 2026-12-18 19:58 (Europe/Amsterdam)
 
 ComApp ("Communication App"): the phone app sends commands through Firebase Realtime Database
 (`comapp-prod-38cb2`, data under `users/{uid}/devices/{agentUid}/...`); the agent on each computer
@@ -9,6 +9,8 @@ From 2026-12-11 the project is run only through the agent team (Planner: any ses
 agent-team-planner skill). This file is the Planner's handover; keep it current.
 
 ## Now
+- Task 0006 (pull to refresh also sends SYSTEM_INFO, phone 2.20.1) queued on
+  `fix/pull-refresh-system-info`.
 - `public-release` at c2ca83b: phone 2.20.0 (versionCode 54). CI green.
 - `wear-app`: task 0003 (watch main screen: status ring, Ping, Power) code done, watch 1.1.0
   (100006), build and 22 new unit tests green; two commits still only on the Mac, pushed when the
