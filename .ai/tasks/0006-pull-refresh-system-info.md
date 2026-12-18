@@ -1,5 +1,5 @@
 # 0006: Pull to refresh also refreshes System Info
-Status: IN_PROGRESS
+Status: DONE
 Short: Swipe down refreshes System Info
 Branch: fix/pull-refresh-system-info
 Plan: none
