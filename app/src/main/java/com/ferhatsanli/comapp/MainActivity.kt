@@ -634,21 +634,6 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
         !sending &&
         (commandStatus !in setOf("PENDING", "PROCESSING") || (serverAsleep && commandStatus == "PENDING"))
 
-    // Pull-to-refresh: drop and re-open the Realtime Database connection, then wait until
-    // it reports connected again (or give up after a few seconds).
-    fun refreshConnection() {
-        if (refreshing) return
-        scope.launch {
-            refreshing = true
-            error = null
-            database.goOffline()
-            database.goOnline()
-            delay(700)
-            withTimeoutOrNull(8_000) { snapshotFlow { connected }.first { it == true } }
-            refreshing = false
-        }
-    }
-
     // Landscape drill-down: going into a category slides its cards in from the right; going
     // back slides them out to the right again and the category list returns from the left.
     fun openCategoryFolder(category: Category) {
@@ -728,6 +713,48 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     .addOnSuccessListener { writeCommand() }
                     .addOnFailureListener { exception -> onFailure(exception) }
             }
+        }
+    }
+
+    // Asks the agent for a fresh System Info report (the card tap and pull to refresh).
+    fun requestSystemInfo(trigger: String) {
+        AppLog.info("System info", "Refresh requested ($trigger)")
+        sendCommand(PingProtocol.SYSTEM_INFO_ACTION, PingProtocol.systemInfoCommand())
+    }
+
+    // Pull-to-refresh: drop and re-open the Realtime Database connection, then wait until
+    // it reports connected again (or give up after a few seconds). Then System Info is
+    // refreshed too, once any command still on its way has finished. The state is read live
+    // here: the composed vals (canSend, serverAsleep) are stale after a suspension.
+    fun refreshConnection() {
+        if (refreshing) return
+        scope.launch {
+            refreshing = true
+            error = null
+            database.goOffline()
+            database.goOnline()
+            delay(700)
+            withTimeoutOrNull(8_000) { snapshotFlow { connected }.first { it == true } }
+            val decide = {
+                SystemInfoRefresh.decide(
+                    connected = connected,
+                    serverAsleep = sleepCycle?.sleeping == true,
+                    reportedAt = powerSnapshot?.reportedAt,
+                    nowMs = System.currentTimeMillis(),
+                    sending = sending,
+                    commandStatus = commandStatus,
+                )
+            }
+            val decision = withTimeoutOrNull(SystemInfoRefresh.COMMAND_WAIT_MILLIS) {
+                snapshotFlow { decide() }.first { it != SystemInfoRefresh.Decision.Wait }
+            } ?: SystemInfoRefresh.Decision.Skip("another command is still running")
+            when (decision) {
+                SystemInfoRefresh.Decision.Send -> requestSystemInfo("pull to refresh")
+                is SystemInfoRefresh.Decision.Skip ->
+                    AppLog.info("System info", "Pull to refresh: not refreshed, ${decision.reason}")
+                SystemInfoRefresh.Decision.Wait -> Unit
+            }
+            refreshing = false
         }
     }
 
@@ -3299,13 +3326,7 @@ internal fun PingScreen(user: FirebaseUser, device: Device, database: FirebaseDa
                     ) {
                         when {
                             refreshingInfo -> Unit
-                            canSend -> {
-                                AppLog.info("System info", "Refresh requested")
-                                sendCommand(
-                                    PingProtocol.SYSTEM_INFO_ACTION,
-                                    PingProtocol.systemInfoCommand(),
-                                )
-                            }
+                            canSend -> requestSystemInfo("card tap")
                             else -> Toast.makeText(
                                 context,
                                 res.getString(R.string.cant_refresh),

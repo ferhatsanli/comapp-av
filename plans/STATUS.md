@@ -9,8 +9,9 @@ From 2026-12-11 the project is run only through the agent team (Planner: any ses
 agent-team-planner skill). This file is the Planner's handover; keep it current.
 
 ## Now
-- Task 0006 (pull to refresh also sends SYSTEM_INFO, phone 2.20.1) queued on
-  `fix/pull-refresh-system-info`.
+- Task 0006 (pull to refresh also sends SYSTEM_INFO, phone 2.20.1, versionCode 55) code done on
+  `fix/pull-refresh-system-info`, build and unit tests green; in review by the tester. Not merged.
+  Task 0004 (`feat/queue-switch`) also uses versionCode 55: settle it when merging.
 - `public-release` at c2ca83b: phone 2.20.0 (versionCode 54). CI green.
 - `wear-app`: task 0003 (watch main screen: status ring, Ping, Power) code done, watch 1.1.0
   (100006), build and 22 new unit tests green; two commits still only on the Mac, pushed when the
@@ -18,6 +19,10 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
   debugging and Ferhat at the Mac).
 
 ## Done recently
+- Pull to refresh (any tab) reconnects, then sends the same SYSTEM_INFO as a tap on the System
+  Info card, so Tailscale and the other reported states match the computer. Waits up to 8 s for a
+  running command; skips (log line only) when not connected, asleep, or the last report is
+  missing or older than 3 minutes. 2.20.1 (task 0006, branch not merged yet).
 - ADB card (Developer Mode, Commands tab): address on top (Wi-Fi IP or Custom IP, IPv4 or
   Tailscale MagicDNS), then two steps changed only by buttons: Pair (`ADB_PAIR`), Connect
   (`ADB_CONNECT`); header button `ADB_RESTART`. 2.18.0 to 2.19.0.
@@ -52,6 +57,9 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
 - Install the phone app with `./gradlew :app:installDebug` only (plain `installDebug` also installs
   the watch app on the phone: same app id).
 - Watch device test of task 0003.
+- Phone check of task 0006 after merge and install: turn Tailscale off in the Mac's own app,
+  swipe down in ComApp on any tab; the Tailscale switch turns off within a few seconds. Same for
+  on. Then swipe down while the computer is off or asleep: the other buttons must not lock.
 - macOS widget needs full Xcode: the Mac (macOS 26.7.3) has only the Command Line Tools; also
   `brew install xcodegen`. Decide when to install Xcode.
 - Firebase rules auto-deploy needs a service account with rules-deploy permission stored as a
