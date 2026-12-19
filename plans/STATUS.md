@@ -65,5 +65,5 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
 1. Merge 0006, 0004, 0005 after the CEO's ok and device checks (agent side of the queue switch:
    comapp-agent task 0001, tester PASS, not merged).
 2. macOS widget Phase 0, once Xcode 26.6 (Universal, the last for Intel Macs) is installed.
-4. Wear task 0003 device test, then the Wear app continues on `wear-app`.
-5. Later: Deck Mode (`plans/pending/deck-mode.md`), public release steps, Windows agent.
+3. Wear task 0003 device test, then the Wear app continues on `wear-app`.
+4. Later: Deck Mode (`plans/pending/deck-mode.md`), public release steps, Windows agent.
