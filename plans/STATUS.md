@@ -1,5 +1,5 @@
 # Status: comapp-av
-Updated: 2026-12-18 19:58 (Europe/Amsterdam)
+Updated: 2026-12-20 15:14 (Europe/Amsterdam)
 
 ComApp ("Communication App"): the phone app sends commands through Firebase Realtime Database
 (`comapp-prod-38cb2`, data under `users/{uid}/devices/{agentUid}/...`); the agent on each computer
@@ -9,20 +9,23 @@ From 2026-12-11 the project is run only through the agent team (Planner: any ses
 agent-team-planner skill). This file is the Planner's handover; keep it current.
 
 ## Now
-- Task 0006 (pull to refresh also sends SYSTEM_INFO, phone 2.20.1, versionCode 55) code done on
-  `fix/pull-refresh-system-info`, build and unit tests green; in review by the tester. Not merged.
-  Task 0004 (`feat/queue-switch`) also uses versionCode 55: settle it when merging.
-- `public-release` at c2ca83b: phone 2.20.0 (versionCode 54). CI green.
-- `wear-app`: task 0003 (watch main screen: status ring, Ping, Power) code done, watch 1.1.0
-  (100006), build and 22 new unit tests green; two commits still only on the Mac, pushed when the
-  task resumes. Waiting for the device test on the Watch7 (needs the watch on wireless
-  debugging and Ferhat at the Mac).
+- **0006 Pull to refresh System Info** (2.20.1, versionCode 55): merged into `public-release`.
+  Device check on the S25 still to do (see Waiting on Ferhat).
+- **0004 Queue switch** (2.21.0): built and tested on the Mac, waiting for the CEO's device test
+  (S25). Its commits stayed on the Mac (the headless run could not push); the watcher pushes them
+  to `feat/queue-switch`.
+- **0005 Rules auto-deploy** (GitHub Actions): built, tester PASS, same push problem; goes to
+  `ci/rules-deploy`. Needs the `FIREBASE_SERVICE_ACCOUNT` secret before it deploys anything.
+- **0003 Watch main screen** (watch 1.1.0): code done on the Mac, device test on the Watch7 still
+  to do. Its branch `wear-app` has 2 commits only on the Mac and 3 re-queue commits only on
+  GitHub: the Planner merges them by hand.
+- Merge order when approved: 0004 next (catch up to 2.21.0, versionCode 56), then 0005.
 
 ## Done recently
 - Pull to refresh (any tab) reconnects, then sends the same SYSTEM_INFO as a tap on the System
   Info card, so Tailscale and the other reported states match the computer. Waits up to 8 s for a
   running command; skips (log line only) when not connected, asleep, or the last report is
-  missing or older than 3 minutes. 2.20.1 (task 0006, branch not merged yet).
+  missing or older than 3 minutes. 2.20.1, task 0006, merged.
 - ADB card (Developer Mode, Commands tab): address on top (Wi-Fi IP or Custom IP, IPv4 or
   Tailscale MagicDNS), then two steps changed only by buttons: Pair (`ADB_PAIR`), Connect
   (`ADB_CONNECT`); header button `ADB_RESTART`. 2.18.0 to 2.19.0.
@@ -56,18 +59,19 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
 - Real-device checks: ADB card steps, Tailscale on the Mac, swiping between tabs.
 - Install the phone app with `./gradlew :app:installDebug` only (plain `installDebug` also installs
   the watch app on the phone: same app id).
-- Watch device test of task 0003.
-- Phone check of task 0006 after merge and install: turn Tailscale off in the Mac's own app,
-  swipe down in ComApp on any tab; the Tailscale switch turns off within a few seconds. Same for
-  on. Then swipe down while the computer is off or asleep: the other buttons must not lock.
-- macOS widget needs full Xcode: the Mac (macOS 26.7.3) has only the Command Line Tools; also
-  `brew install xcodegen`. Decide when to install Xcode.
+- Device tests: 0006 and 0004 on the S25, 0003 on the Watch7.
+- 0006 check (install `public-release` with `./gradlew :app:installDebug`): turn Tailscale off in
+  the Mac's own app, swipe down in ComApp on any tab; the Tailscale switch turns off within a few
+  seconds. Same for on. Then swipe down while the computer is off or asleep: the other buttons
+  must not lock.
+- macOS widget needs Xcode 26.6 (Universal; Xcode 27 does not run on Intel Macs) and
+  `brew install xcodegen`.
 - Firebase rules auto-deploy needs a service account with rules-deploy permission stored as a
   GitHub secret (one-time setup).
 
 ## Next
-1. Queue switch (phone and rules here, agent in comapp-agent).
-2. Firebase rules auto-deploy workflow (ready to run once the secret exists).
-3. macOS widget Phase 0, once Xcode is installed.
-4. Wear task 0003 device test, then the Wear app continues on `wear-app`.
-5. Later: Deck Mode (`plans/pending/deck-mode.md`), public release steps, Windows agent.
+1. Merge 0004, then 0005 after the CEO's ok and device checks (agent side of the queue switch:
+   comapp-agent task 0001, tester PASS, not merged).
+2. macOS widget Phase 0, once Xcode 26.6 (Universal, the last for Intel Macs) is installed.
+3. Wear task 0003 device test, then the Wear app continues on `wear-app`.
+4. Later: Deck Mode (`plans/pending/deck-mode.md`), public release steps, Windows agent.
