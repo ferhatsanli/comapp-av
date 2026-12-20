@@ -1,5 +1,5 @@
 # Status: comapp-av
-Updated: 2026-12-19 22:15 (Europe/Amsterdam)
+Updated: 2026-12-20 15:14 (Europe/Amsterdam)
 
 ComApp ("Communication App"): the phone app sends commands through Firebase Realtime Database
 (`comapp-prod-38cb2`, data under `users/{uid}/devices/{agentUid}/...`); the agent on each computer
@@ -9,8 +9,8 @@ From 2026-12-11 the project is run only through the agent team (Planner: any ses
 agent-team-planner skill). This file is the Planner's handover; keep it current.
 
 ## Now
-- **0006 Pull to refresh System Info** (2.20.1, versionCode 55): DONE, tester PASS, on
-  `fix/pull-refresh-system-info`, not merged. Device check on the S25 still to do.
+- **0006 Pull to refresh System Info** (2.20.1, versionCode 55): merged into `public-release`.
+  Device check on the S25 still to do (see Waiting on Ferhat).
 - **0004 Queue switch** (2.21.0): built and tested on the Mac, waiting for the CEO's device test
   (S25). Its commits stayed on the Mac (the headless run could not push); the watcher pushes them
   to `feat/queue-switch`.
@@ -19,9 +19,13 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
 - **0003 Watch main screen** (watch 1.1.0): code done on the Mac, device test on the Watch7 still
   to do. Its branch `wear-app` has 2 commits only on the Mac and 3 re-queue commits only on
   GitHub: the Planner merges them by hand.
-- Merge order when approved: 0006, then 0004 (catch up to 2.21.0, versionCode 56), then 0005.
+- Merge order when approved: 0004 next (catch up to 2.21.0, versionCode 56), then 0005.
 
 ## Done recently
+- Pull to refresh (any tab) reconnects, then sends the same SYSTEM_INFO as a tap on the System
+  Info card, so Tailscale and the other reported states match the computer. Waits up to 8 s for a
+  running command; skips (log line only) when not connected, asleep, or the last report is
+  missing or older than 3 minutes. 2.20.1, task 0006, merged.
 - ADB card (Developer Mode, Commands tab): address on top (Wi-Fi IP or Custom IP, IPv4 or
   Tailscale MagicDNS), then two steps changed only by buttons: Pair (`ADB_PAIR`), Connect
   (`ADB_CONNECT`); header button `ADB_RESTART`. 2.18.0 to 2.19.0.
@@ -56,13 +60,17 @@ agent-team-planner skill). This file is the Planner's handover; keep it current.
 - Install the phone app with `./gradlew :app:installDebug` only (plain `installDebug` also installs
   the watch app on the phone: same app id).
 - Device tests: 0006 and 0004 on the S25, 0003 on the Watch7.
+- 0006 check (install `public-release` with `./gradlew :app:installDebug`): turn Tailscale off in
+  the Mac's own app, swipe down in ComApp on any tab; the Tailscale switch turns off within a few
+  seconds. Same for on. Then swipe down while the computer is off or asleep: the other buttons
+  must not lock.
 - macOS widget needs Xcode 26.6 (Universal; Xcode 27 does not run on Intel Macs) and
   `brew install xcodegen`.
 - Firebase rules auto-deploy needs a service account with rules-deploy permission stored as a
   GitHub secret (one-time setup).
 
 ## Next
-1. Merge 0006, 0004, 0005 after the CEO's ok and device checks (agent side of the queue switch:
+1. Merge 0004, then 0005 after the CEO's ok and device checks (agent side of the queue switch:
    comapp-agent task 0001, tester PASS, not merged).
 2. macOS widget Phase 0, once Xcode 26.6 (Universal, the last for Intel Macs) is installed.
 3. Wear task 0003 device test, then the Wear app continues on `wear-app`.
